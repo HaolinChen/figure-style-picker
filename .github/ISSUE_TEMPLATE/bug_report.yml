@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use a bundled example or a synthetic SVG. Remove private paths, tokens, and project data.
+        Use a bundled example or a synthetic SVG or PPTX. Remove private metadata, slide notes and embedded files. Remove private paths, tokens, and project data.
         Please report security issues privately as described in [SECURITY.md](https://github.com/HaolinChen/figure-style-picker/blob/main/SECURITY.md).
   - type: input
     id: environment

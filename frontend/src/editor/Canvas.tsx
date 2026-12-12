@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import type { Icon } from "./engine";
+import { capabilities } from "./files";
 export type Target = {
+  capabilities: ReturnType<typeof capabilities>;
   key: string;
   label: string;
   x: number;
@@ -35,16 +37,23 @@ export function Canvas({ source, selected, choose, icon, move }: Props) {
     });
     svg.onclick = (e) => {
       const group = (e.target as Element).closest<SVGGElement>("[data-pick]");
-      if (!group || group.id === "a:paper") {
+      if (
+        !group ||
+        group.id === "a:paper" ||
+        (e.target as Element).closest('[data-readonly="true"]')
+      ) {
         choose(null);
         return;
       }
       if ((e.target as Element).closest("[data-drag]")) return;
-      const b = (group.querySelector("rect") || group).getBBox();
+      const b = (
+        group.querySelector<SVGRectElement>("rect:not([data-drag] *)") || group
+      ).getBBox();
       const key = group.dataset.pick!;
       choose({
         key,
         label: group.querySelector("text")?.textContent || key,
+        capabilities: capabilities(group),
         x: b.x,
         y: b.y,
         width: b.width,

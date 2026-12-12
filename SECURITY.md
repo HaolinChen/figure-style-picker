@@ -11,7 +11,9 @@ Include the affected version, platform, expected behavior, observed impact, and 
 ## Work safely
 
 - Keep the local service on the loopback interface. Avoid port forwarding and shared network access.
-- Use a separate project directory for each set of source diagrams. Review imported SVGs and embedded resources before opening them elsewhere.
+- Choose trusted files. The local app only supports self-contained SVG and standard, unencrypted PPTX. External relationships, macros, signatures and active content can prevent import. Keep Office updated before using its optional rendering features.
+- Browse or use the CLI for disk-change detection. Dragging into the browser supplies a snapshot. Save the result to a new file.
+- Local recent paths can be cleared from the start screen. Review slide notes and embedded assets before sharing a copy.
 - Inspect exported SVG and PPTX files for text, identifiers, and image metadata before sharing.
 - Only install tools from sources you trust. The optional FigGenie installation is independent of the picker.
 

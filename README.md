@@ -5,7 +5,7 @@
 <h1 align="center">Figure Style Picker</h1>
 
 <p align="center">
-  An interactive style picker for scientific figures.<br>Preview palettes, customize visual elements, and export editable diagrams. Works with <a href="https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill">FigGenie</a>.
+  Open SVG and PowerPoint figures, explore visual styles, and save editable diagrams.<br>Works with <a href="https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill">FigGenie</a>.
 </p>
 
 <p align="center">
@@ -25,73 +25,71 @@
   <img src="docs/assets/demo.gif" width="900" alt="Changing a preset and editing an element in a sample figure">
 </p>
 
-![Side-by-side styles for the same example](docs/assets/comparison.png)
+## What can I open?
 
-## Overview
+**Already have a figure?** [Run the local app](#quick-start) and open one file. You can choose its name and location each time you save. A project is optional.
 
-Start with an SVG, try a palette across the whole collection, then refine a single diagram or module. A local project keeps style choices separate from your source artwork. Reuse those choices when a diagram changes, or export the result for publication or further editing.
+| Starting point | Open this | Save or export |
+| --- | --- | --- |
+| An existing PowerPoint diagram | An unencrypted `.pptx` up to 24 MiB | Current slide as an editable PPTX, or a copy of the whole deck |
+| A vector editor, drawing script or AI assistant | A self-contained `.svg` up to 8 MiB | SVG, PDF, PNG, or an editable PPTX with FigGenie |
+| A [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) drawing | The generated `fig.svg` | The same formats as any supported SVG |
+
+PNG, JPG and PDF are not editable input formats. For a drawing in Illustrator, Inkscape or another editor, export an SVG with live text first. A screenshot inside a slide stays a single picture.
+
+## Do I need FigGenie?
+
+**No** for editing existing SVGs and PPTX files, saving native PowerPoint copies, or making PDF and PNG files from SVG. **Yes** for converting SVG to editable slides and using the upstream palettes and symbol library. The optional Windows proof, PDF and PNG commands for an existing PPTX use desktop PowerPoint.
+
+**Starting from an idea?** Ask [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) to draw your diagram. Then follow the [SVG workflow](#working-with-figgenie). This independent companion focuses on styling artwork you already have.
 
 ## Live Demo
 
-[Try the editor in your browser](https://haolinchen.github.io/figure-style-picker/). Open the architecture example, switch to **Engineering blue**, and compare it with the original. Select **Order topic**, add an icon, and drag it into place. Undo the change to compare both versions.
-
-| Capability | Live demo | Local app |
-| --- | :---: | :---: |
-| Four examples, six presets, preview and comparison | ✓ | ✓ |
-| Collection, figure, and element styles | ✓ | ✓ |
-| Built-in icon placement, undo and redo | ✓ | ✓ |
-| Your own SVGs and saved projects | — | ✓ |
-| Full FigGenie color and symbol libraries | — | With FigGenie |
-| File export | — | ✓ |
-| Editable PowerPoint export | — | With FigGenie |
-
-## Examples
-
-All four examples are original SVGs with live text. Select a thumbnail to inspect the source artwork.
-
-| [Architecture](examples/architecture.svg) | [Data pipeline](examples/pipeline.svg) |
-| :---: | :---: |
-| [![Two order sources publish events to billing and shipping](examples/architecture.svg)](examples/architecture.svg) | [![Valid rows are normalized and saved while invalid rows go to an error log](examples/pipeline.svg)](examples/pipeline.svg) |
-| **[Lifecycle](examples/lifecycle.svg)** | **[Request timeline](examples/timeline.svg)** |
-| [![Job states with a retry path](examples/lifecycle.svg)](examples/lifecycle.svg) | [![A client requests an item and the server returns the record from a data store](examples/timeline.svg)](examples/timeline.svg) |
-
-## Features
-
-- **Compare styles.** Keep the layout fixed while exploring color, typography, strokes, corners, and arrowheads.
-- **Choose the scope.** Apply a shared preset, override one figure, then adjust individual elements. A more specific setting wins for that property.
-- **Find and save elements.** Search by name or tag, filter by source or category, and click the heart to add an item to Favorites. Corpus items can be saved as visual references.
-- **Place icons.** Select a module, insert an icon, then drag it on the canvas. Adjust size and color or snap it to the left, center, or right.
-- **Reuse a preset.** Save the current style by name. The local app can reuse it across projects on this computer and transfer it as JSON. Demo presets last for the session.
-- **Keep earlier exports.** Select the figures and formats you need. Each export gets a new version so you can compare revisions.
+[Try four examples in your browser](https://haolinchen.github.io/figure-style-picker/). Open the architecture example, switch to **Engineering blue**, select **Order topic**, try an icon and compare the original. Demo presets last for the current session. The demo uses bundled examples only. Open private files and save results in the [local app](#quick-start).
 
 ## Quick Start
 
-Use Python 3.11+, [uv](https://docs.astral.sh/uv/), Node.js 22.13+ and [pnpm 11.25.0](https://pnpm.io/). Run these commands in a terminal.
+Install Python 3.11+ with Tk, [uv](https://docs.astral.sh/uv/), Node.js 22.13+ and [pnpm 11.25.0](https://pnpm.io/). Run from a desktop session. The native file dialogs require Tk, which some Linux distributions package as `python3-tk`.
 
 ```sh
 git clone https://github.com/HaolinChen/figure-style-picker.git
 cd figure-style-picker
 uv sync --frozen
-uv run playwright install chromium
+uv run --frozen playwright install chromium
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
-uv run fsp open
+uv run --frozen fsp open
 ```
 
-On Windows, after installing the prerequisites, you can also double-click `start.bat`. It checks dependencies, builds the interface and starts the workbench.
+On Windows you can double-click `start.bat` after installing the prerequisites. Keep the terminal open while editing. Press Ctrl+C there to stop the local server. Rebuild the frontend after upgrading a checkout.
 
-With no project argument, `fsp open` launches the sample project on `127.0.0.1`. Press `Ctrl+C` in the terminal to stop it. To create a separate project, run the following from the repository root.
+### Style one SVG
 
-```sh
-uv run fsp init ./examples --project ./project
-uv run fsp open ./project
-```
+1. Choose **Open file** and select [architecture.svg](examples/architecture.svg), or drag your own SVG onto the home screen.
+2. Try a preset, then select a shape to change its fill, border or type. Use **Compare** to see the original. Select a module to add and drag an icon.
+3. **Save as** writes an editable copy such as `architecture-styled.svg`. **Export** lets you choose SVG, PDF, PNG (300 DPI by default) or a single-slide PPTX with FigGenie. Each action opens a destination dialog.
 
-Replace `./examples` with a folder of SVG files and use a new project directory for your own collection. Reopen the project with `uv run fsp open ./project`. After a frontend change, repeat `pnpm --dir frontend build`.
+**Save as preset** keeps reusable style settings. It does not export the drawing. Local presets can be transferred as JSON.
+
+![Editing an SVG in the local app](docs/assets/svg.png)
+
+## PowerPoint
+
+1. Open the most recently edited `.pptx`. Choose a slide in the sidebar, or open it directly with `uv run fsp open "diagram.pptx" --slide 3`.
+2. Apply a preset to this slide or select an object. Adjust solid fills, line colors, widths, dashes, existing arrowheads, fonts and text colors. Use PowerPoint for content edits and moving objects.
+3. **Save slide as** creates a standalone file such as `diagram-p03-styled.pptx`. **Save deck as** keeps all pages and applies the edits made across the deck. For one slide, use **Save as**. Reopen your latest copy to keep working.
+
+![A PowerPoint diagram opened for native styling](docs/assets/powerpoint.png)
+
+The preview uses SVG. Saving changes targeted properties in a copy of the original PowerPoint package. Native text, coordinates, group structure, connectors and slide notes stay in the file. Single-slide export retains its layout, theme and referenced resources. If the slide links to another slide, save the full deck.
+
+**Preview limits.** Text wrapping, fonts, gradients and effects can differ. Complex objects such as charts and SmartArt may appear as read-only placeholders. New icon insertion is available for SVG. Files containing external relationships (including web links), macros, encryption, digital signatures or unsupported embedded content can be rejected.
+
+**On Windows with desktop PowerPoint**, use **Proof** to inspect the current slide or **Export** to write its PDF or PNG. PowerPoint opens a temporary copy for rendering. All supported desktop platforms can save native PPTX files without Office or FigGenie.
 
 ## Working with FigGenie
 
-[FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) can create the diagram. Figure Style Picker can then style its SVG and use FigGenie's converter to create editable slides. SVG, PNG, and PDF export work independently of FigGenie.
+Ask FigGenie for an initial drawing, for example, “Draw an order distribution diagram with two sources, a message topic and two subscribers. Keep text live, group the modules and save fig.svg.” Open that SVG, adjust its style, then export a standalone PPTX if needed.
 
 Choose **one** way to configure the optional integration. For a new installation, run
 
@@ -121,30 +119,21 @@ For a collection of FigGenie folders, pass their parent directory to `fsp init`.
 
 Use self-contained SVGs up to 8 MiB each, with direct fill and stroke attributes. Scripts and remote assets are rejected. For PowerPoint, expand symbols, use simple solid arrowheads, and install the label fonts on the presentation computer. Filters, masks, clipping paths, and complex CSS may prevent slide conversion. Embedded raster images remain images.
 
-## Export
+## Batch SVG projects and CLI
 
-| Format | Best use |
-| --- | --- |
-| SVG | Continue editing vector objects and text. |
-| PDF | Place the figure in a document at its intended print size. |
-| PNG | Prepare a raster preview at a selected resolution. |
-| PPTX | Edit supported shapes and labels in PowerPoint through FigGenie. |
-
-The first export creates `./project/exports/v001/`. The next creates `v002/`, leaving previous versions intact. Each folder includes the selected files, a `style.json` snapshot, and a `manifest.json` listing file hashes.
-
-For a 640 × 360 pt example, 300 dpi produces a 2667 × 1500 px PNG. A slide deck uses one shared canvas, so smaller figures may have extra space. Check labels and arrows at the final size.
-
-## CLI & Agent Skills
-
-After creating the project in [Quick Start](#quick-start), run the steps you need. The last command includes the optional PowerPoint converter. For the three standalone formats, use `--formats svg,pdf,png`.
+For one file, use `uv run fsp open ./examples/pipeline.svg`. No project files are written alongside it. For multiple diagrams choose **Batch SVG projects**. Select a source directory and create a project there or specify a separate folder for `picker.json`.
 
 ```sh
 uv run fsp doctor
+uv run fsp init ./examples --project ./project
 uv run fsp sync ./project
 uv run fsp apply ./project --preset engineering-blue
 uv run fsp check ./project
-uv run fsp export ./project --formats svg,pdf,png,pptx --dpi 300
+uv run fsp export ./project --formats svg,pdf,png --dpi 300
+uv run fsp open ./project
 ```
+
+Drag to change the slide order for merged output. The desktop batch dialog defaults to separate PPTX files. With FigGenie installed, use `uv run fsp export ./project --formats pptx --independent` for one deck per figure. Omit `--independent` to combine them. Each batch export gets a new directory such as `exports/v001/`, a style snapshot and a manifest. Existing v1 projects still open.
 
 `check` returns a nonzero exit code if the project has warnings or no figures. If an SVG changed, inspect the source, sync the project, and check again. To export only two examples, append `--ids architecture,timeline` to the export command.
 
@@ -152,18 +141,25 @@ Complete [Quick Start](#quick-start) first so the CLI and renderer are available
 
 > Open the examples as a new project. Preview Engineering blue across all four figures. Keep the labels and layout intact. Check the result and export SVG and PDF.
 
+## Examples
+
+All four examples are original SVGs with live text. Select a thumbnail to inspect the source artwork.
+
+| [Architecture](examples/architecture.svg) | [Data pipeline](examples/pipeline.svg) |
+| :---: | :---: |
+| [![Two order sources publish events to billing and shipping](examples/architecture.svg)](examples/architecture.svg) | [![Valid rows are normalized and saved while invalid rows go to an error log](examples/pipeline.svg)](examples/pipeline.svg) |
+| **[Lifecycle](examples/lifecycle.svg)** | **[Request timeline](examples/timeline.svg)** |
+| [![Job states with a retry path](examples/lifecycle.svg)](examples/lifecycle.svg) | [![A client requests an item and the server returns the record from a data store](examples/timeline.svg)](examples/timeline.svg) |
+
+![The same diagram in several palettes](docs/assets/comparison.png)
+
 ## Privacy
 
-The public demo works with the bundled examples. Use the local app for private files and keep its service on the loopback interface. The local `picker.json` stores source references and editing state. Check it for private information before sharing. Installation downloads dependencies and Chromium. The optional FigGenie installation also needs network access. Review your agent's data-sharing settings before giving it access to private artwork.
+The local app listens on `127.0.0.1`. Files are processed on your computer. When you use **Open file** or the CLI, the app checks for disk changes before saving. Dragging or choosing files in the browser supplies a snapshot. Select a fresh destination. Clear recent paths on the start screen. A single-slide copy can still contain notes, author fields, layouts, master artwork and associated media. Review them before sharing. The public demo accepts no files.
 
 ## Roadmap
 
-| Planned version | Focus |
-| --- | --- |
-| v0.2 | Smart positioning for icons and labels |
-| v0.3 | Styling scientific plots and curves |
-| v0.4 | Importing PowerPoint diagrams |
-| v0.5 | Automatic diagram layout |
+Future work includes previews of complex slide objects, icon placement and support for scientific plots.
 
 ## Contributing
 

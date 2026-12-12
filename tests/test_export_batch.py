@@ -68,6 +68,17 @@ class BatchTest(unittest.TestCase):
         self.assertEqual(second["version"], "v002")
         self.assertEqual((dest / "sample.svg").read_bytes(), SVG.encode())
 
+    @unittest.skipUnless(SKILL, "Set FIGGENIE_ROOT to a local FigGenie skill directory.")
+    def test_independent_files(self):
+        figures = [item("later", 2), item("earlier", 1, SVG.replace("Example", "First"))]
+        result = export_batch(figures, self.root, ["pptx"], 300, Path(SKILL), independent=True)
+        dest = self.exports / result["version"]
+        self.assertEqual({p.name for p in dest.glob("*.pptx")}, {"earlier.pptx", "later.pptx"})
+        for name, expected in [("earlier", "First"), ("later", "Example")]:
+            deck = Presentation(dest / (name + ".pptx"))
+            self.assertEqual(len(deck.slides), 1)
+            self.assertIn(expected, deck.slides[0]._element.xml)
+
     def test_parallel_versions(self):
         def publish(i):
             return export_batch([item(f"figure{i}")], self.root, ["svg"], 300, None)

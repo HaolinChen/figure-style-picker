@@ -5,7 +5,7 @@
 <h1 align="center">Figure Style Picker</h1>
 
 <p align="center">
-  一款面向科研插图的交互式样式选择器。<br>预览配色、自定义图形元素，导出可编辑的图稿。可与 FigGenie 配合使用。
+  直接打开 SVG 或 PowerPoint，调整样式，另存可编辑图稿。<br>可与 <a href="https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill">FigGenie</a> 配合使用。
 </p>
 
 <p align="center">
@@ -25,73 +25,71 @@
   <img src="docs/assets/demo.gif" width="900" alt="在示例图中切换样式并调整局部元素">
 </p>
 
-![同一张示例图的不同设计方案](docs/assets/comparison.png)
+## 我可以打开什么文件？
 
-## 概览
+**手里已有图稿？** [启动本地版](#快速开始)，直接打开一份文件。每次保存都能选择文件名和位置。单图编辑无需创建项目。
 
-从现有 SVG 开始，先为整套图试用一种配色，再单独调整某张图或其中一个模块。本地项目把样式与原始图稿分开保存。源图发生变化后，可以沿用先前的样式，也可以导出图稿用于排版或后续编辑。
+| 图稿来源 | 打开什么 | 可以得到什么 |
+| --- | --- | --- |
+| 已有 PowerPoint 绘图 | 未加密的 `.pptx`，最大 24 MiB | 当前页的独立可编辑 PPTX，或整份演示文稿副本 |
+| 矢量绘图软件、绘图脚本或 AI 助手 | 资源内嵌的 `.svg`，最大 8 MiB | SVG、PDF、PNG，接入 FigGenie 后可生成可编辑 PPTX |
+| [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) 生成的图稿 | 输出目录中的 `fig.svg` | 与其他兼容 SVG 相同 |
+
+暂不支持将 PNG、JPG、PDF 作为独立可编辑输入。如果图稿来自 Illustrator、Inkscape 等软件，请先导出保留文字的 SVG。放进幻灯片的截图仍然是一张图片。
+
+## 必须安装 FigGenie 吗？
+
+编辑已有 SVG、修改并另存 PPTX、从 SVG 导出 PDF 和 PNG 时，**无需安装 FigGenie**。将 SVG 转成原生可编辑 PPTX、使用上游配色和图元库时，**需要安装 FigGenie**。已有 PPTX 的实机校样和 PDF、PNG 导出功能由 Windows 桌面版 PowerPoint 提供。
+
+**只有想法，还没有图稿？** 可以先用 [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) 绘制初稿，再按[联动教程](#与-figgenie-配合使用)继续调整。Figure Style Picker 是独立维护的第三方配套工具。
 
 ## 在线演示
 
-[在浏览器中试用](https://haolinchen.github.io/figure-style-picker/)。打开架构图，切换到 **仪表蓝**（Engineering blue），与原图对比。选中 **Order topic** 模块，插入图标并在画布上拖动它，再通过撤销比较修改前后的效果。
-
-| 功能 | 在线演示 | 本地应用 |
-| --- | :---: | :---: |
-| 四张示例图、六种预设、预览与对比 | ✓ | ✓ |
-| 整套图、单张图和局部元素的样式调整 | ✓ | ✓ |
-| 插入并调整内置图标、撤销与重做 | ✓ | ✓ |
-| 导入自己的 SVG、保存项目 | — | ✓ |
-| 完整的 FigGenie 配色库和符号库 | — | 需安装 FigGenie |
-| 导出图稿 | — | ✓ |
-| 导出可编辑的 PowerPoint 文件 | — | 需安装 FigGenie |
-
-## 示例
-
-四张原创 SVG 均保留可编辑文字。点击缩略图可查看源图。
-
-| [架构图](examples/architecture.svg) | [数据流水线](examples/pipeline.svg) |
-| :---: | :---: |
-| [![两个订单来源向计费和发货服务分发事件](examples/architecture.svg)](examples/architecture.svg) | [![有效数据经规范化后保存，无效数据分流并记录错误](examples/pipeline.svg)](examples/pipeline.svg) |
-| **[状态图](examples/lifecycle.svg)** | **[请求时序图](examples/timeline.svg)** |
-| [![包含重试路径的后台任务状态](examples/lifecycle.svg)](examples/lifecycle.svg) | [![客户端发起请求，服务器查询数据存储并返回记录](examples/timeline.svg)](examples/timeline.svg) |
-
-## 功能
-
-- **对比不同样式**。保持布局不变，尝试不同配色、字体、线条、边角和箭头。
-- **选择修改范围**。为整套图应用统一预设，再覆盖单张图或局部元素的样式。同一属性以更具体的设置为准。
-- **查找和收藏图元**。按名称或标签搜索，按来源和分类筛选，点爱心加入“我的收藏”。论文来源的图元可加入参考清单，供设计时查阅。
-- **放置图标**。选中模块并插入图标，直接在画布上拖动。还可以调整大小、颜色，或一键居左、居中、居右。
-- **复用预设**。为当前样式命名后保存。本地版支持在本机跨项目使用预设，也可以导入、导出 JSON 文件。在线演示的预设仅在本次会话中保留。
-- **保留历次导出**。勾选所需图稿和格式，每次导出都会创建独立版本，方便回看和对照。
+[在线试用四张原创示例](https://haolinchen.github.io/figure-style-picker/)。打开架构图，切换到「仪表蓝」，选中 **Order topic**，插入图标并对照原图。在线体验仅使用内置示例，预设只保留到本次会话结束。打开自己的文件和保存结果请使用[本地版](#快速开始)。
 
 ## 快速开始
 
-准备 Python 3.11 或更高版本、[uv](https://docs.astral.sh/uv/)、Node.js 22.13 或更高版本以及 [pnpm 11.25.0](https://pnpm.io/)。在终端中运行以下命令。
+准备带 Tk 的 Python 3.11+、[uv](https://docs.astral.sh/uv/)、Node.js 22.13+ 和 [pnpm 11.25.0](https://pnpm.io/)。请在桌面环境运行。本地文件选择和另存窗口需要 Tk，部分 Linux 系统需单独安装 `python3-tk`。
 
 ```sh
 git clone https://github.com/HaolinChen/figure-style-picker.git
 cd figure-style-picker
 uv sync --frozen
-uv run playwright install chromium
+uv run --frozen playwright install chromium
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend build
-uv run fsp open
+uv run --frozen fsp open
 ```
 
-在 Windows 上安装好上述工具后，也可以双击 `start.bat`，自动检查依赖、构建界面并启动工作台。
+Windows 用户安装好前置工具后也可双击 `start.bat`。编辑时请保持终端开启，在终端按 Ctrl+C 停止本地服务。升级源码后请重新构建前端。
 
-不带项目参数的 `fsp open` 会在 `127.0.0.1` 打开示例项目。在终端中按 `Ctrl+C` 可停止服务。要创建独立项目，请在仓库根目录运行以下命令。
+### 修改一张 SVG
 
-```sh
-uv run fsp init ./examples --project ./project
-uv run fsp open ./project
-```
+1. 点「打开文件」，选择 [architecture.svg](examples/architecture.svg)，或将自己的 SVG 拖入首页。
+2. 切换预设，选中图形，调整填充、边框和字体。点「原图对照」查看差异。选中模块还可以插入和拖动图标。
+3. 点「另存为」保存可继续编辑的 `architecture-styled.svg`。点「导出」可选择 SVG、PDF、PNG（默认 300 DPI），或通过 FigGenie 生成单页 PPTX。每次都会弹出保存窗口。
 
-处理自己的图稿时，将 `./examples` 换成存放 SVG 的目录，并为这套图选择新的项目目录。以后运行 `uv run fsp open ./project` 即可重新打开项目。修改前端代码后，请再次运行 `pnpm --dir frontend build`。
+「保存为样式预设」只记录可复用的样式设置，不会导出图片。本地个人预设支持通过 JSON 导入和导出。
+
+![本地 SVG 编辑界面](docs/assets/svg.png)
+
+## PowerPoint
+
+1. 打开最近一次手工修改的 `.pptx`。从侧栏选择一页，也可以运行 `uv run fsp open "diagram.pptx" --slide 3` 直接打开第 3 页。
+2. 给当前页应用预设，或选中单个对象。可调整纯色填充、线条颜色、线宽、虚实线、已有箭头、字体和文字颜色。文字内容和对象位置可继续在 PowerPoint 中修改。
+3. 点「当前页另存为」生成单页文件，例如 `diagram-p03-styled.pptx`。点「整份另存为」保留所有页面和本次在各页所做的修改。原文件只有一页时，点「另存为」即可。下次打开最近保存的副本继续编辑。
+
+![对已有 PowerPoint 图稿进行原生样式调整](docs/assets/powerpoint.png)
+
+工作台用 SVG 显示预览，保存时直接修改原 PPTX 副本中对应的属性。原生文字、坐标、分组、连接线和备注随文件保留。单页导出会保留所需版式、主题和引用的资源。有跨页跳转时请另存整份。
+
+**预览限制。** 文字换行、字体、渐变和特效可能存在差异。图表、SmartArt 等复杂对象可能仅显示只读占位。新增图标仅适用于 SVG。包含外部引用（包括网页超链接）、宏、加密、数字签名或不支持的嵌入内容时，程序可能拒绝打开。
+
+**Windows 安装桌面版 PowerPoint 后**，可用实机校样查看当前页，或通过「导出」保存当前页的 PDF、PNG。渲染时 PowerPoint 打开临时副本。各支持平台另存原生 PPTX 均无需安装 Office 或 FigGenie。
 
 ## 与 FigGenie 配合使用
 
-可以先用 [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) 绘制示意图，再用 Figure Style Picker 调整 SVG 样式，并通过 FigGenie 的转换器生成可编辑幻灯片。SVG、PNG 和 PDF 可独立导出。
+用 FigGenie 画初稿时，可以直接提出要求。例如“绘制一个订单分发系统，包含两个订单来源、一个消息主题和两项下游服务。保留可编辑文字和模块分组，输出 fig.svg”。打开生成的 fig.svg，选好样式，再按需导出独立 PPTX。
 
 如需使用这项集成，下面两种方式**任选其一**。首次安装 FigGenie 时运行
 
@@ -121,30 +119,21 @@ uv run fsp figgenie --path ./FigGenie-paper-diagram-skill/skills/figgenie-paper-
 
 每个 SVG 文件最大为 8 MiB。请将所需资源包含在文件内，直接通过属性设置填充和描边。导入时会拒绝脚本和远程资源。需要导出 PowerPoint 时，建议展开符号，使用简单的实心箭头，并在演示电脑上安装标签所用字体。滤镜、蒙版、裁剪路径和复杂 CSS 可能导致幻灯片转换失败。嵌入的位图仍以图片形式保留。
 
-## 导出
+## 批量 SVG 项目与命令行
 
-| 格式 | 适用场景 |
-| --- | --- |
-| SVG | 继续编辑矢量对象和文字。 |
-| PDF | 按预定的印刷尺寸插入文档。 |
-| PNG | 按指定分辨率生成位图预览。 |
-| PPTX | 借助 FigGenie 在 PowerPoint 中编辑支持的形状和文字。 |
-
-首次导出会创建 `./project/exports/v001/`，下次导出会生成 `v002/` 并保留之前的版本。每个目录都包含所选格式的文件、样式快照 `style.json` 和记录文件哈希的 `manifest.json`。
-
-以 640 × 360 pt 的示例图为例，按 300 dpi 导出的 PNG 为 2667 × 1500 像素。同一套幻灯片使用统一画布，尺寸较小的图可能留有空白。请按最终展示尺寸检查文字和箭头。
-
-## 命令行与智能体技能
-
-按照[快速开始](#快速开始)创建项目后，按需运行以下命令。最后一条命令会调用可选的 PowerPoint 转换器。若只需三种可独立导出的格式，使用 `--formats svg,pdf,png`。
+单个文件可直接执行 `uv run fsp open ./examples/pipeline.svg`。图源旁不会自动生成项目文件。多张图统一调色时，点「批量管理 SVG 项目」，选择图源目录并创建项目。也可以单独指定保存 `picker.json` 的目录。
 
 ```sh
 uv run fsp doctor
+uv run fsp init ./examples --project ./project
 uv run fsp sync ./project
 uv run fsp apply ./project --preset engineering-blue
 uv run fsp check ./project
-uv run fsp export ./project --formats svg,pdf,png,pptx --dpi 300
+uv run fsp export ./project --formats svg,pdf,png --dpi 300
+uv run fsp open ./project
 ```
+
+合并导出时可拖动调整幻灯片顺序。桌面版批量导出默认每图一个 PPTX。接入 FigGenie 后，执行 `uv run fsp export ./project --formats pptx --independent` 可分别导出。省略 `--independent` 时命令行仍将多图合并到一份 PPTX。每次批量导出都会新建 `exports/v001/` 等目录，保存样式快照和文件清单。原有 v1 项目仍可打开。
 
 项目存在警告或没有可用图稿时，`check` 会返回非零退出码。若源图发生变化，请检查源图、同步项目后再运行检查。只想导出两张示例图时，在导出命令末尾加上 `--ids architecture,timeline`。
 
@@ -152,18 +141,25 @@ uv run fsp export ./project --formats svg,pdf,png,pptx --dpi 300
 
 > 用示例图创建一个新项目，为四张图统一预览“仪表蓝”预设。保留原有文字与布局，检查结果并导出 SVG 和 PDF。
 
+## 示例
+
+四张原创 SVG 均保留可编辑文字。点击缩略图可查看源图。
+
+| [架构图](examples/architecture.svg) | [数据流水线](examples/pipeline.svg) |
+| :---: | :---: |
+| [![两个订单来源向计费和发货服务分发事件](examples/architecture.svg)](examples/architecture.svg) | [![有效数据经规范化后保存，无效数据分流并记录错误](examples/pipeline.svg)](examples/pipeline.svg) |
+| **[状态图](examples/lifecycle.svg)** | **[请求时序图](examples/timeline.svg)** |
+| [![包含重试路径的后台任务状态](examples/lifecycle.svg)](examples/lifecycle.svg) | [![客户端发起请求，服务器查询数据存储并返回记录](examples/timeline.svg)](examples/timeline.svg) |
+
+![同一张示例图的多套配色](docs/assets/comparison.png)
+
 ## 隐私
 
-公开演示使用内置示例。处理私有图稿请使用本地应用，并让服务只监听本机回环地址。本地 `picker.json` 包含源文件引用和编辑状态，分享前请检查其中的敏感信息。安装时需要联网下载依赖和 Chromium。可选的 FigGenie 安装也需要联网。授予智能体访问私有图稿的权限前，请检查其数据共享设置。
+本地工作台仅监听 `127.0.0.1`，图稿在本机处理。通过「打开文件」或命令行打开时，程序会在保存前核对源文件是否发生变化。浏览器拖入或选择的文件只提供当时的快照。请选择新文件名。可在首页清空本机最近记录。单页副本仍可能包含备注、作者信息、版式、母版及关联媒体，请在分享前检查。在线演示不接收用户文件。
 
 ## 路线图
 
-| 计划版本 | 重点功能 |
-| --- | --- |
-| v0.2 | 图标和标签智能定位 |
-| v0.3 | 科研图表与曲线样式 |
-| v0.4 | 导入 PowerPoint 图稿 |
-| v0.5 | 图形自动布局 |
+下一步计划改进复杂 PowerPoint 图形的预览、图标定位和科研曲线图适配。
 
 ## 参与贡献
 

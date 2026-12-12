@@ -7,11 +7,11 @@ import sys
 import threading
 import webbrowser
 
-from . import adapters, projects, workspace
+from . import __version__, adapters, native, projects, workspace
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="fsp", description="Style scientific SVG figures locally.")
+    parser = argparse.ArgumentParser(prog="fsp", description="Style SVG and PowerPoint figures locally.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="Check installation")
     opt = sub.add_parser("figgenie", help="Connect an optional trusted FigGenie installation")
@@ -22,7 +22,8 @@ def main():
     init.add_argument("source", type=Path)
     init.add_argument("--project", type=Path, default=Path("project"))
     serve = sub.add_parser("open")
-    serve.add_argument("project", type=Path, nargs="?")
+    serve.add_argument("project", type=Path, nargs="?", help="A file or a batch project folder")
+    serve.add_argument("--slide", type=int, help="Initial slide of a PPTX file (1-based)")
     serve.add_argument("--port", type=int, default=0)
     serve.add_argument("--no-browser", action="store_true")
     for cmd in ("sync", "check", "apply", "export"):
@@ -34,6 +35,7 @@ def main():
             task.add_argument("--preset", required=True, help="Built-in name or a style JSON file")
         if cmd == "export":
             task.add_argument("--formats", default="svg,pdf,png")
+            task.add_argument("--independent", action="store_true", help="One PPTX per figure")
             task.add_argument("--dpi", type=int, default=300)
             task.add_argument("--ids", help="Comma-separated figure IDs")
     args = parser.parse_args()
@@ -55,19 +57,22 @@ def run(args):
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             chromium = Path(pw.chromium.executable_path).exists()
-        return {"version": "0.1.0", "python": sys.version.split()[0],
+        return {"version": __version__, "powerpoint": native.powerpoint_available(), "python": sys.version.split()[0],
                 "frontend": (workspace.DIST / "index.html").exists(),
                 "renderer": (workspace.DIST / "engine/renderer.js").exists(),
                 "chromium": chromium, "figgenie": str(adapters.discover() or ""),
                 "palettes": len(adapters.palette_list()), "elements": len(adapters.symbols())}
     if cmd == "figgenie":
         return {"figgenie": str(adapters.install() if args.install else adapters.configure(args.path))}
-    root = args.project.resolve() if args.project else workspace.sample_project()
+    root = args.project.resolve() if args.project else None
     if cmd == "open":
         import uvicorn
         from .api import create_app
-        workspace.view(root)
-        app = create_app(root)
+        if args.slide is not None and (not root or root.suffix.lower() != ".pptx" or args.slide < 1):
+            raise ValueError("--slide requires a PPTX and a positive slide number.")
+        if root and root.is_dir():
+            workspace.view(root)
+        app = create_app(root, slide=args.slide or 1)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", args.port))
             url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
@@ -87,15 +92,15 @@ def run(args):
             print("Watching for SVG changes. Press Ctrl+C to stop.", flush=True)
             try:
                 for changes in watch(source):
-                    if any(path.lower().endswith(".svg") and root not in Path(path).parents
-                           for _, path in changes):
+                    if any(path.lower().endswith(".svg") and "exports" not in Path(path).relative_to(source).parts
+                           and (root == source or root not in Path(path).parents) for _, path in changes):
                         doc = projects.sync_project(root)
                         print(len(doc["figures"]), "figures", *doc["warnings"], flush=True)
             except KeyboardInterrupt:
                 pass
     elif cmd == "export":
         return workspace.export(root, args.formats.split(","), args.dpi,
-                                args.ids.split(",") if args.ids else None)
+                                args.ids.split(",") if args.ids else None, independent=args.independent)
     else:
         doc = workspace.view(root)
         if cmd == "apply":

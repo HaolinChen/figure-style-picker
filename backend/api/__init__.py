@@ -2,18 +2,19 @@
 from __future__ import annotations
 
 import json
-import tempfile
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from threading import RLock
+from zipfile import BadZipFile
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .. import adapters, projects, workspace
+from .. import adapters, files, native, projects, workspace
 from ..svg import clean_svg
 
 
@@ -32,11 +33,14 @@ app.destroy()
     return json.loads(result.stdout)
 
 
-def create_app(root: Path):
+def create_app(root: Path | None = None, *, slide=1):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
     lock = RLock()
-    app.state.project = root.resolve()
+    app.state.project = root.resolve() if root and root.is_dir() else None
+    app.state.file = files.Document.open(root, page=slide) if root and not root.is_dir() else None
+    home = dict(mode="home", title="", figures=[], state={}, warnings=[], page=1,
+                powerpoint=native.powerpoint_available())
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
@@ -67,7 +71,8 @@ def create_app(root: Path):
 
     def response(doc):
         workspace.validate(doc["state"])
-        return {**doc, "project": str(app.state.project)}
+        return {**doc, "project": str(app.state.project), "mode": "project",
+                "powerpoint": home["powerpoint"]}
 
     @app.post("/api/{action}")
     def handle(action: str, payload: dict):
@@ -99,8 +104,39 @@ def create_app(root: Path):
                 return {"svg": clean_svg(payload["svg"])}
             with lock:
                 current = app.state.project
+                if action == "home":
+                    app.state.file = app.state.project = None
+                    return home
+                if action == "recent":
+                    return {"paths": files.recent(clear=payload.get("clear") is True)}
+                if action == "file":
+                    if "content" in payload:
+                        opened = files.Document.open(None, name=payload["name"], content=payload["content"])
+                    else:
+                        path = payload.get("path")
+                        if path and path not in files.recent():
+                            raise ValueError("Use Browse to select a local file.")
+                        path = path or native.dialog()
+                        if not path:
+                            return {"cancelled": True}
+                        opened = files.Document.open(Path(path))
+                    app.state.file, app.state.project = opened, None
+                    return opened.doc
+                if action in ("write", "proof"):
+                    if not app.state.file:
+                        raise ValueError("Select a file first.")
+                    return app.state.file.save(payload, proof=action == "proof")
+                if action == "sample":
+                    root = workspace.sample_project()
+                    doc = workspace.view(root)
+                    app.state.project, app.state.file = root, None
+                    return response(doc)
                 if action == "load":
-                    return response(workspace.view(current))
+                    if app.state.file:
+                        return app.state.file.doc
+                    return response(workspace.view(current)) if current else home
+                if action in ("copy", "sync", "save", "export") and not current:
+                    raise ValueError("Open a batch project first.")
                 if action in ("open", "init", "copy"):
                     if not payload.get("path", "").strip():
                         raise ValueError("Choose a project directory.")
@@ -115,7 +151,7 @@ def create_app(root: Path):
                         doc = projects.copy_project(current, dest)
                     else:
                         doc = workspace.view(dest)
-                    app.state.project = dest
+                    app.state.project, app.state.file = dest, None
                     return response(doc)
                 if action == "sync":
                     if payload.get("project") != str(current):
@@ -126,9 +162,10 @@ def create_app(root: Path):
                     updated = projects.save_project(current, payload["data"])
                     if action == "save":
                         return response(updated)
-                    return workspace.export(current, payload["formats"], payload["dpi"], payload["ids"])
+                    return workspace.export(current, payload["formats"], payload["dpi"], payload["ids"],
+                                            independent=payload.get("independent") is True)
                 raise ValueError("Unknown command.")
-        except (KeyError, TypeError, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        except (KeyError, TypeError, ValueError, OSError, RuntimeError, subprocess.SubprocessError, BadZipFile) as exc:
             return JSONResponse({"detail": str(exc)}, status_code=400)
 
     app.mount("/", StaticFiles(directory=workspace.DIST, html=True))

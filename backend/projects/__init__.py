@@ -195,8 +195,8 @@ def _refresh(source: Path, doc: dict, *, scan=False) -> dict:
 
 def init_project(source: Path, root: Path) -> dict:
     source, root = _directory(source), _directory(root)
-    if not source.is_dir() or source == root:
-        raise ValueError("Choose an existing source and a separate project folder")
+    if not source.is_dir():
+        raise ValueError("Choose an existing folder containing SVG files.")
     with _LOCK:
         if (root / _CONFIG).exists():
             raise FileExistsError("A project already exists here")
@@ -245,6 +245,9 @@ def save_project(root: Path, data: dict) -> dict:
             for key in ("title", "order"):
                 if key in patch:
                     item[key] = patch[key]
+        orders = [f["order"] for f in doc["figures"]]
+        if len(set(orders)) != len(orders) or any(n < 1 for n in orders):
+            raise ValueError("Use a different positive slide number for each figure.")
         view = _refresh(source, doc)
         _write(root, doc)
         return view

@@ -14,7 +14,7 @@ pnpm --dir frontend build
 uv run fsp open
 ```
 
-The local app loads a built frontend. Rebuild after editing the interface. For PowerPoint work, configure FigGenie separately as described in [Working with FigGenie](README.md#working-with-figgenie).
+The local app loads a built frontend. Rebuild after editing the interface. For SVG to PPTX conversion, configure FigGenie separately as described in [Working with FigGenie](README.md#working-with-figgenie).
 
 ## Test the change
 
@@ -30,6 +30,8 @@ uv run python scripts/smoke.py
 - Check the scope of a style change on a diagram with several modules. Undo and redo the change, reopen the local project, and verify that the source SVG is unchanged.
 - For export changes, inspect labels, line endings, and arrowheads. Open a generated slide and edit a label when testing PowerPoint support.
 - For the static demo, check that it works without a local service and that local-only actions are clearly identified.
+
+Native PPTX tests generate small presentations at runtime. Run them on Windows, macOS and Linux. For a Windows release, also open a styled copy in desktop PowerPoint, verify labels, notes and connectors, and check the current-page PDF and PNG. Keep test inputs synthetic and review all recorded browser frames for private details.
 
 ## Submit a pull request
 

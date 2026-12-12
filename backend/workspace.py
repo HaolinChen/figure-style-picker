@@ -74,7 +74,7 @@ def styled(doc: dict, ids=None):
     return result
 
 
-def export(root: Path, formats: list[str], dpi: int, ids=None):
+def export(root: Path, formats: list[str], dpi: int, ids=None, *, independent=False):
     doc = view(root)
     if not 36 <= dpi <= 2400:
         raise ValueError("DPI must be between 36 and 2400")
@@ -83,4 +83,4 @@ def export(root: Path, formats: list[str], dpi: int, ids=None):
         raise ValueError("A selected figure is unavailable. Sync and retry.")
     if ids is None and doc["warnings"]:
         raise ValueError("Review source warnings before exporting: " + "; ".join(doc["warnings"]))
-    return export_batch(items, root, formats, dpi, adapters.discover(), state=doc["state"])
+    return export_batch(items, root, formats, dpi, adapters.discover(), state=doc["state"], independent=independent)

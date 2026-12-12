@@ -92,7 +92,7 @@ def _publish(staged, manifest):
 
 
 def export_batch(items: list[dict], root: Path, formats: list[str], dpi: int,
-                 figgenie: Path | None, state: dict | None = None) -> dict:
+                 figgenie: Path | None, state: dict | None = None, *, independent=False) -> dict:
     """Return the saved manifest. File names are relative to exports/<version>."""
     try:
         if not items or not formats or isinstance(formats, str):
@@ -118,7 +118,13 @@ def export_batch(items: list[dict], root: Path, formats: list[str], dpi: int,
                 snapshot = json.dumps(state, indent=2, ensure_ascii=False, allow_nan=False)
                 (staged / "style.json").write_text(snapshot + "\n", encoding="utf-8")
             if "pptx" in formats:
-                make_deck(pages, staged, figgenie, warnings)
+                if independent:
+                    for item in pages:
+                        with TemporaryDirectory(dir=staged) as work:
+                            make_deck([item], Path(work), figgenie, warnings)
+                            (Path(work) / "figures.pptx").rename(staged / (item["id"] + ".pptx"))
+                else:
+                    make_deck(pages, staged, figgenie, warnings)
             if "svg" in formats:
                 for item in pages:
                     (staged / (item["id"] + ".svg")).write_bytes(item["svg"].encode("utf-8"))

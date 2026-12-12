@@ -2,6 +2,8 @@
 
 Figure Style Picker is an independent companion to [FigGenie](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill) by Sleepy Avacado. FigGenie is installed separately and retains its own [MIT license](https://github.com/Sleepy-Avacado/FigGenie-paper-diagram-skill/blob/main/LICENSE). This repository does not bundle FigGenie, its templates, or its gallery.
 
+Microsoft PowerPoint is optional, separately installed desktop software. On Windows it can render slide proofs and export PDF or PNG. Figure Style Picker does not redistribute Office. File dialogs use the Tk installation supplied with Python or the operating system.
+
 The four diagrams in [examples](examples/) are original illustrations under this repository's [MIT license](LICENSE). Their font declarations refer to fonts available on the rendering system. No Arial font files are included. Rights to your imported figures, icons, and fonts remain with the respective owners.
 
 ## Software dependencies

@@ -226,7 +226,9 @@ function tag(el: Element, name: string, props: Record<string, string>) {
 function decorate(el: Element, s: Style) {
   const kind = el.localName;
   const text = kind === "text" || kind === "tspan";
-  const edge = el.matches("line,polyline,path") && !el.closest("marker");
+  const line = el.matches("line,polyline,path") && !el.closest("marker");
+  const edge =
+    line && (!el.hasAttribute("fill") || el.getAttribute("fill") === "none");
   for (const attr of ["fill", "stroke"]) {
     const old = el.getAttribute(attr);
     if (!old || old === "none") continue;
@@ -255,17 +257,23 @@ function decorate(el: Element, s: Style) {
         ),
       );
   }
-  if (el.hasAttribute("stroke-width") && s.width)
+  if (
+    el.hasAttribute("stroke-width") &&
+    el.getAttribute("stroke") !== "none" &&
+    s.width
+  )
     set(
       el,
       "stroke-width",
       +(parseFloat(el.getAttribute("stroke-width")!) * s.width).toFixed(3),
     );
-  if (edge && s.dash) set(el, "stroke-dasharray", s.dash);
+  if (line && el.getAttribute("stroke") !== "none" && s.dash)
+    set(el, "stroke-dasharray", s.dash);
   if (
     kind === "rect" &&
     s.corner != null &&
-    el.getAttribute("stroke") !== "none"
+    (el.getAttribute("stroke") !== "none" ||
+      (el.hasAttribute("data-pptx-id") && el.getAttribute("fill") !== "none"))
   ) {
     const [x, y, w, h] = ["x", "y", "width", "height"].map((k) =>
       Number(el.getAttribute(k)),
@@ -294,7 +302,7 @@ function decorate(el: Element, s: Style) {
             "Z",
         });
       } else {
-        set(el, "rx", Math.min(s.corner, h / 2));
+        set(el, "rx", Math.min(s.corner, w / 2, h / 2));
         el.removeAttribute("ry");
       }
     }
@@ -407,7 +415,8 @@ export function render(
   for (const el of root.querySelectorAll(
     "g, rect, circle, ellipse, path, line, polyline, polygon, text",
   )) {
-    if (el.closest("defs,marker,mask,clipPath,symbol")) continue;
+    if (el.closest('defs,marker,mask,clipPath,symbol,[data-readonly="true"]'))
+      continue;
     if (
       el.localName === "g" &&
       (!el.parentElement?.closest("g") || /^[necals]:/.test(el.id))
@@ -420,11 +429,21 @@ export function render(
       groups.set(g, el.id || "item-" + ++seq);
     }
   }
-  const general = effective(state, id);
+  const native = !!root.querySelector("[data-shape-id]");
+  const styleFor = (key?: string) => {
+    const style = effective(state, id, key);
+    if (native) {
+      if ((style.corner ?? 0) < 0) delete style.corner;
+      delete style.icon;
+      if (style.arrow === "hollow") style.arrow = "open";
+    }
+    return style;
+  };
+  const general = styleFor();
   const entries = [...groups].map(([el, key]) => ({
     el,
     key,
-    s: effective(state, id, key),
+    s: styleFor(key),
   }));
   for (const { el, key } of entries) if (interactive) set(el, "data-pick", key);
   for (const el of Array.from(
@@ -432,22 +451,45 @@ export function render(
       "rect,ellipse,path,polyline,polygon,circle,line,text,tspan",
     ),
   )) {
+    if (
+      el.closest('[data-readonly="true"]') ||
+      (native && el.closest("defs,marker,clipPath,mask"))
+    )
+      continue;
     let parent = el.parentElement;
     while (parent && !groups.has(parent)) parent = parent.parentElement;
-    decorate(el, parent ? effective(state, id, groups.get(parent)) : general);
+    decorate(el, parent ? styleFor(groups.get(parent)) : general);
   }
-  for (const m of root.querySelectorAll("marker")) arrow(m, general);
+  if (!native)
+    for (const m of root.querySelectorAll("marker")) arrow(m, general);
   for (const { el, key, s } of entries) {
     const local = state.nodes?.[id]?.[key];
-    if (local?.stroke || local?.arrow) {
+    if (
+      native ||
+      local?.stroke ||
+      local?.arrow ||
+      local?.preset ||
+      local?.colors
+    ) {
       for (const e of el.querySelectorAll("[marker-end],[marker-start]")) {
+        if (e.closest('[data-readonly="true"]')) continue;
         for (const a of ["marker-end", "marker-start"]) {
           const match = e.getAttribute(a)?.match(/^url\(#(.+)\)$/);
           const src = match && doc.getElementById(match[1]);
-          if (!src) continue;
+          if (!src || (native && !s.arrow && !s.stroke && !s.colors)) continue;
           const clone = src.cloneNode(true) as Element;
           clone.id = "fsp-arrow-" + ++seq;
-          arrow(clone, { ...s, arrow: s.arrow || "solid" });
+          const stroke = s.stroke || e.getAttribute("stroke");
+          if (s.arrow) arrow(clone, { ...s, stroke: stroke || undefined });
+          else if (stroke && paint.test(stroke)) {
+            for (const p of clone.querySelectorAll(
+              "path,polygon,polyline,ellipse",
+            )) {
+              for (const a of ["fill", "stroke"])
+                if (p.hasAttribute(a) && p.getAttribute(a) !== "none")
+                  set(p, a, stroke);
+            }
+          }
           src.after(clone);
           set(e, a, "url(#" + clone.id + ")");
         }
