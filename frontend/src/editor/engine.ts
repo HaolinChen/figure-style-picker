@@ -1,0 +1,459 @@
+// The workbench, the static gallery and the CLI run this same transformation.
+export type Icon = {
+  id: string;
+  svg: string;
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+};
+export type Style = {
+  preset?: string;
+  colors?: string[];
+  width?: number;
+  corner?: number;
+  dash?: string;
+  arrow?: string;
+  font?: string;
+  scale?: number;
+  fill?: string;
+  stroke?: string;
+  ink?: string;
+  icon?: Icon;
+};
+export type Sheet = {
+  global?: Style;
+  figures?: Record<string, Style>;
+  nodes?: Record<string, Record<string, Style>>;
+  userIcons?: import("../data").Item[];
+  favorites?: string[];
+  references?: string[];
+  custom?: Record<string, Style>;
+};
+export type Figure = {
+  id: string;
+  title: string;
+  svg: string;
+  order: number;
+  sha256?: string;
+};
+export type Project = {
+  version: number;
+  title: string;
+  figures: Figure[];
+  state: Sheet;
+  warnings: string[];
+};
+export const themes: Record<string, Style> = {
+  original: {},
+  "engineering-blue": {
+    colors: [
+      "#122A4D",
+      "#375881",
+      "#9DBAD8",
+      "#F0F6FE",
+      "#195DC5",
+      "#124789",
+      "#D8EBFF",
+      "#F0F6FE",
+    ],
+    corner: 0,
+    width: 1,
+    arrow: "solid",
+  },
+  monochrome: {
+    colors: [
+      "#121212",
+      "#232323",
+      "#878787",
+      "#FFFFFF",
+      "#191919",
+      "#141414",
+      "#E9E9E9",
+      "#F4F4F4",
+    ],
+    corner: 0,
+    width: 0.82,
+    arrow: "open",
+  },
+  terracotta: {
+    colors: [
+      "#492E29",
+      "#785D50",
+      "#D2B295",
+      "#FEF6E8",
+      "#B74F26",
+      "#903312",
+      "#FFE0BD",
+      "#FFF8EF",
+    ],
+    corner: 12,
+    width: 1,
+    arrow: "hollow",
+  },
+  indigo: {
+    colors: [
+      "#2E2342",
+      "#574772",
+      "#C4B3DE",
+      "#F6F2FC",
+      "#6E42B1",
+      "#513092",
+      "#E7DCFE",
+      "#F9F6FD",
+    ],
+    corner: -1,
+    width: 1,
+    arrow: "open",
+  },
+  "ocean-amber": {
+    colors: [
+      "#102F44",
+      "#214E69",
+      "#9AB7C4",
+      "#EAF5FA",
+      "#BC5900",
+      "#103B54",
+      "#FFE3AA",
+      "#FFF8E9",
+    ],
+    corner: 4,
+    width: 1.25,
+    arrow: "solid",
+  },
+};
+export const base = [
+  "#142D3A",
+  "#486272",
+  "#ADC1CA",
+  "#F5F8FA",
+  "#007B78",
+  "#005E60",
+  "#D6F1ED",
+  "#F1F8F7",
+];
+export const names = Object.keys(themes);
+const ns = "http://www.w3.org/2000/svg";
+const paint = /^#[a-f0-9]{6}$/i;
+const palette = (s: Style) => ({ ...themes[s.preset || ""], ...s });
+export function effective(state: Sheet, id: string, key?: string) {
+  return {
+    ...palette(state.global || {}),
+    ...palette(state.figures?.[id] || {}),
+    ...palette(state.nodes?.[id]?.[key || ""] || {}),
+  };
+}
+export function mix(hex: string, bg: string, part: number) {
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) =>
+        Math.round(
+          parseInt(hex.slice(i, i + 2), 16) * part +
+            parseInt(bg.slice(i, i + 2), 16) * (1 - part),
+        )
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+}
+export function mapRoles(r: Record<string, string>) {
+  const w = "#ffffff";
+  return [
+    r.text,
+    r.stroke,
+    mix(r.stroke, w, 0.42),
+    mix(r.lane || r.module, w, 0.45),
+    mix(r["arrow-accent"], r.text, 0.82),
+    mix(r.accent, r.text, 0.51),
+    mix(r.module, w, 0.9),
+    mix(r.accent, w, 0.075),
+  ];
+}
+export function parse(svg: string) {
+  const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+  if (
+    doc.documentElement.localName !== "svg" ||
+    doc.querySelector("parsererror")
+  )
+    throw new Error("Invalid SVG");
+  for (const n of doc.querySelectorAll("*")) {
+    if (
+      n.namespaceURI !== ns ||
+      /^(script|foreignObject|animate.*|set|discard|a|iframe|audio|video|handler)$/i.test(
+        n.localName,
+      )
+    )
+      throw new Error("Unsupported element");
+    for (const a of n.attributes) {
+      if (
+        /^on/i.test(a.name) ||
+        (a.localName === "href" &&
+          !a.value.startsWith("#") &&
+          !/^data:image\/(png|jpeg|webp|gif);base64,/i.test(a.value))
+      )
+        throw new Error("Unsupported reference");
+    }
+  }
+  return doc;
+}
+function role(value: string, attr: string, tag: string) {
+  const n = base.indexOf(value.toUpperCase());
+  if (n >= 0) return n;
+  if (!paint.test(value) || value.toLowerCase() === "#ffffff") return -1;
+  if (tag === "text" || tag === "tspan") return 0;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+  const light = (r + g + b) / 3;
+  if (Math.max(r, g, b) - Math.min(r, g, b) < 25)
+    return light < 140 ? 1 : light < 210 ? 2 : 3;
+  return attr === "stroke" ? 4 : light < 115 ? 5 : light < 178 ? 4 : 6;
+}
+function set(el: Element, k: string, v: string | number) {
+  el.setAttribute(k, String(v));
+}
+function tag(el: Element, name: string, props: Record<string, string>) {
+  const p = el.ownerDocument.createElementNS(ns, name);
+  for (const a of el.attributes)
+    if (
+      !["x", "y", "width", "height", "rx", "ry", "points", "d"].includes(a.name)
+    )
+      set(p, a.name, a.value);
+  for (const [k, v] of Object.entries(props)) set(p, k, v);
+  el.replaceWith(p);
+  return p;
+}
+function decorate(el: Element, s: Style) {
+  const kind = el.localName;
+  const text = kind === "text" || kind === "tspan";
+  const edge = el.matches("line,polyline,path") && !el.closest("marker");
+  for (const attr of ["fill", "stroke"]) {
+    const old = el.getAttribute(attr);
+    if (!old || old === "none") continue;
+    const alt =
+      attr === "stroke" ? s.stroke : text ? s.ink : !edge ? s.fill : undefined;
+    const color = alt || s.colors?.[role(old, attr, kind)];
+    if (color && paint.test(color)) set(el, attr, color);
+  }
+  if (kind === "text") {
+    if (s.font) set(el, "font-family", s.font);
+    if (s.ink && paint.test(s.ink)) set(el, "fill", s.ink);
+    if (s.scale)
+      set(
+        el,
+        "font-size",
+        Number(
+          (
+            parseFloat(
+              el.getAttribute("font-size") ||
+                el.parentElement
+                  ?.closest("[font-size]")
+                  ?.getAttribute("font-size") ||
+                "12",
+            ) * s.scale
+          ).toFixed(3),
+        ),
+      );
+  }
+  if (el.hasAttribute("stroke-width") && s.width)
+    set(
+      el,
+      "stroke-width",
+      +(parseFloat(el.getAttribute("stroke-width")!) * s.width).toFixed(3),
+    );
+  if (edge && s.dash) set(el, "stroke-dasharray", s.dash);
+  if (
+    kind === "rect" &&
+    s.corner != null &&
+    el.getAttribute("stroke") !== "none"
+  ) {
+    const [x, y, w, h] = ["x", "y", "width", "height"].map((k) =>
+      Number(el.getAttribute(k)),
+    );
+    if (w > 12 && h > 10) {
+      if (s.corner < 0) {
+        const d = Math.min(w / 5, h / 5, 7);
+        tag(el, "path", {
+          d:
+            "M" +
+            [x + d, y] +
+            "h" +
+            (w - 2 * d) +
+            "l" +
+            [d, d] +
+            "v" +
+            (h - 2 * d) +
+            "l" +
+            [-d, d] +
+            "h-" +
+            (w - 2 * d) +
+            "l" +
+            [-d, -d] +
+            "v-" +
+            (h - 2 * d) +
+            "Z",
+        });
+      } else {
+        set(el, "rx", Math.min(s.corner, h / 2));
+        el.removeAttribute("ry");
+      }
+    }
+  }
+}
+function arrow(marker: Element, style: Style) {
+  const path = marker.querySelector("polygon,path,polyline");
+  if (!path || !style.arrow) return;
+  const fill = path.getAttribute("fill");
+  const color =
+    style.stroke ||
+    (fill && fill !== "none" ? fill : path.getAttribute("stroke") || "#344957");
+  const [, , w, h] = (marker.getAttribute("viewBox") || "")
+    .split(/[\s,]+/)
+    .map(Number);
+  const x = w || Number(marker.getAttribute("markerWidth")) || 6,
+    y = h || Number(marker.getAttribute("markerHeight")) || 6;
+  const rev = Number(marker.getAttribute("refX")) === 0;
+  const first = rev ? x : 0;
+  tag(path, "path", {
+    d:
+      "M" +
+      first +
+      " 0L" +
+      (x - first) +
+      " " +
+      y / 2 +
+      "L" +
+      first +
+      " " +
+      y +
+      (style.arrow === "open" ? "" : "Z"),
+    fill:
+      style.arrow === "solid"
+        ? color
+        : style.arrow === "open"
+          ? "none"
+          : "#ffffff",
+    stroke: color,
+    "stroke-width": style.arrow === "solid" ? "0" : "1",
+  });
+}
+// The icon box uses its parent group's local SVG units, including when nested.
+function insert(g: Element, icon: Icon, interactive: boolean) {
+  const d = parse(icon.svg).documentElement;
+  const [x, y, w, h] = (d.getAttribute("viewBox") || "0 0 24 24")
+    .split(/[\s,]+/)
+    .map(Number);
+  const sz = icon.size / Math.max(w, h);
+  if (!Number.isFinite(sz) || sz <= 0) return;
+  const box = g.ownerDocument.createElementNS(ns, "g");
+  if (interactive) set(box, "data-drag", "icon");
+  set(
+    box,
+    "transform",
+    "translate(" + [icon.x - x * sz, icon.y - y * sz] + ") scale(" + sz + ")",
+  );
+  const color = paint.test(icon.color) ? icon.color : "#142d3a";
+  for (const attr of [
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+  ]) {
+    if (d.hasAttribute(attr))
+      set(box, attr, d.getAttribute(attr)!.replace(/currentcolor/i, color));
+  }
+  for (const node of [...d.children]) {
+    if (!["desc", "title", "style"].includes(node.localName))
+      box.appendChild(g.ownerDocument.importNode(node, true));
+  }
+  for (const n of box.querySelectorAll("*")) {
+    for (const a of ["fill", "stroke"])
+      if (n.getAttribute(a)?.toLowerCase() === "currentcolor") set(n, a, color);
+  }
+  if (interactive) {
+    const target = g.ownerDocument.createElementNS(ns, "rect");
+    for (const [k, v] of Object.entries({
+      x,
+      y,
+      width: w,
+      height: h,
+      fill: "transparent",
+    }))
+      set(target, k, v);
+    box.appendChild(target);
+  }
+  g.appendChild(box);
+}
+export function render(
+  svg: string,
+  state: Sheet,
+  id: string,
+  interactive = false,
+) {
+  const doc = parse(svg),
+    root = doc.documentElement;
+  if (interactive && !root.hasAttribute("viewBox")) {
+    root.setAttribute(
+      "viewBox",
+      "0 0 " +
+        (parseFloat(root.getAttribute("width") || "") || 300) +
+        " " +
+        (parseFloat(root.getAttribute("height") || "") || 150),
+    );
+  }
+  const groups = new Map<Element, string>();
+  let seq = 0;
+  for (const el of root.querySelectorAll(
+    "g, rect, circle, ellipse, path, line, polyline, polygon, text",
+  )) {
+    if (el.closest("defs,marker,mask,clipPath,symbol")) continue;
+    if (
+      el.localName === "g" &&
+      (!el.parentElement?.closest("g") || /^[necals]:/.test(el.id))
+    ) {
+      groups.set(el, el.id || "group-" + ++seq);
+    } else if (el.parentElement === root && el.localName !== "g") {
+      const g = doc.createElementNS(ns, "g");
+      el.replaceWith(g);
+      g.appendChild(el);
+      groups.set(g, el.id || "item-" + ++seq);
+    }
+  }
+  const general = effective(state, id);
+  const entries = [...groups].map(([el, key]) => ({
+    el,
+    key,
+    s: effective(state, id, key),
+  }));
+  for (const { el, key } of entries) if (interactive) set(el, "data-pick", key);
+  for (const el of Array.from(
+    root.querySelectorAll(
+      "rect,ellipse,path,polyline,polygon,circle,line,text,tspan",
+    ),
+  )) {
+    let parent = el.parentElement;
+    while (parent && !groups.has(parent)) parent = parent.parentElement;
+    decorate(el, parent ? effective(state, id, groups.get(parent)) : general);
+  }
+  for (const m of root.querySelectorAll("marker")) arrow(m, general);
+  for (const { el, key, s } of entries) {
+    const local = state.nodes?.[id]?.[key];
+    if (local?.stroke || local?.arrow) {
+      for (const e of el.querySelectorAll("[marker-end],[marker-start]")) {
+        for (const a of ["marker-end", "marker-start"]) {
+          const match = e.getAttribute(a)?.match(/^url\(#(.+)\)$/);
+          const src = match && doc.getElementById(match[1]);
+          if (!src) continue;
+          const clone = src.cloneNode(true) as Element;
+          clone.id = "fsp-arrow-" + ++seq;
+          arrow(clone, { ...s, arrow: s.arrow || "solid" });
+          src.after(clone);
+          set(e, a, "url(#" + clone.id + ")");
+        }
+      }
+    }
+    if (s.icon) insert(el, s.icon, interactive);
+  }
+  return new XMLSerializer().serializeToString(root);
+}

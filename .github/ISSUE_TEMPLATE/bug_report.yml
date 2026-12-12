@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a reproducible issue in the editor, CLI, or exported figures.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use a bundled example or a synthetic SVG. Remove private paths, tokens, and project data.
+        Please report security issues privately as described in [SECURITY.md](https://github.com/HaolinChen/figure-style-picker/blob/main/SECURITY.md).
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the version or commit, OS, browser, and whether you used the live demo or local app.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the architecture example.
+        2. Select the order topic.
+        3. Describe the action that triggers the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: For export issues, specify the format and the application used to view it.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal example or screenshot
+      description: Paste a short synthetic SVG or add a redacted screenshot if useful.

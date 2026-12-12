@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts --no-audit --no-fund pnpm@11.25.0
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir frontend test
+      - run: pnpm --dir frontend build
+      - run: pnpm --dir frontend demo
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: '3.12'
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv run --locked playwright install --with-deps chromium
+      - run: uv run --locked pytest
+      - run: uv run --locked python scripts/smoke.py
+      - name: Exercise the CLI with bundled examples
+        run: |
+          uv run --locked fsp init ./examples --project ./project
+          uv run --locked fsp check ./project
+          uv run --locked fsp export ./project --formats svg,pdf,png
+          test -s ./project/exports/v001/manifest.json
+          for example in ./examples/*.svg; do
+            name=$(basename "$example" .svg)
+            for ext in svg pdf png; do
+              test -s "./project/exports/v001/$name.$ext"
+            done
+          done

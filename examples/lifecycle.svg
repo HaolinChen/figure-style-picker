@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640pt" height="360pt" viewBox="0 0 640 360">
+  <title>Background job states</title>
+  <desc>A queued job starts running and then either completes or fails. Failed jobs can return to the queue.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7">
+      <polygon points="0,0 7,3.5 0,7" fill="#486272"/>
+    </marker>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7">
+      <polygon points="0,0 7,3.5 0,7" fill="#007B78"/>
+    </marker>
+  </defs>
+  <g id="a:paper">
+    <rect x="0" y="0" width="640" height="360" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+  </g>
+  <g id="a:heading">
+    <rect x="22" y="23" width="5" height="22" rx="2" fill="#007B78" stroke="none" stroke-width="0"/>
+    <text x="37" y="41" font-family="Arial" font-size="21" font-weight="bold" text-anchor="start" fill="#142D3A">Background job states</text>
+    <text x="618" y="39" font-family="Arial" font-size="10.6" font-weight="bold" text-anchor="end" fill="#005E60" letter-spacing="1.2">LIFECYCLE</text>
+    <line x1="22" y1="62" x2="618" y2="62" stroke="#ADC1CA" stroke-width="1"/>
+  </g>
+  <g id="a:state-area">
+    <rect x="130" y="90" width="370" height="237" rx="12" fill="#F5F8FA" stroke="none" stroke-width="0"/>
+    <text x="315" y="114" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#486272">Execution</text>
+  </g>
+  <g id="e:submit">
+    <polyline points="46,163 161,163" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+  <g id="e:dispatch">
+    <polyline points="281,163 349,163" fill="none" stroke="#007B78" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#teal)"/>
+  </g>
+  <g id="e:complete">
+    <polyline points="469,163 501,163" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+  <g id="e:error">
+    <polyline points="409,187 409,263" fill="none" stroke="#007B78" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#teal)"/>
+  </g>
+  <g id="e:retry">
+    <polyline points="349,287 221,287 221,187" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+  </g>
+  <g id="a:origin">
+    <circle cx="39" cy="163" r="7" fill="#142D3A"/>
+    <text x="95" y="150" font-family="Arial" font-size="12" font-weight="normal" text-anchor="middle" fill="#486272">Submit</text>
+  </g>
+  <g id="n:queue">
+    <rect x="161" y="139" width="120" height="48" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="221" y="167.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Queued</text>
+  </g>
+  <g id="n:run">
+    <rect x="349" y="139" width="120" height="48" rx="7" fill="#D6F1ED" stroke="#007B78" stroke-width="1.6"/>
+    <text x="409" y="167.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#005E60">Running</text>
+  </g>
+  <g id="n:success">
+    <rect x="501" y="139" width="121" height="48" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="561.5" y="167.5" font-family="Arial" font-size="12" font-weight="bold" text-anchor="middle" fill="#142D3A">Completed</text>
+  </g>
+  <g id="n:error">
+    <rect x="349" y="263" width="120" height="48" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="409" y="291.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Failed</text>
+  </g>
+  <g id="a:transitions">
+    <text x="315" y="151" font-family="Arial" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#005E60">Start</text>
+    <text x="422" y="229" font-family="Arial" font-size="12" font-weight="normal" text-anchor="start" fill="#005E60">Error</text>
+    <text x="239" y="273" font-family="Arial" font-size="12" font-weight="normal" text-anchor="start" fill="#486272">Retry</text>
+  </g>
+  <g id="a:terminal">
+    <line x1="561" y1="187" x2="561" y2="222" stroke="#486272" stroke-width="1.4"/>
+    <circle cx="561" cy="231" r="8" fill="#FFFFFF" stroke="#486272" stroke-width="1.5"/>
+    <circle cx="561" cy="231" r="4.5" fill="#486272"/>
+  </g>
+</svg>

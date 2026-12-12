@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640pt" height="360pt" viewBox="0 0 640 360">
+  <title>Request timeline</title>
+  <desc>A client requests an item from a server. The server looks up the item in a data store and returns the item details to the client. Time runs downward.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7">
+      <polygon points="0,0 7,3.5 0,7" fill="#486272"/>
+    </marker>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7">
+      <polygon points="0,0 7,3.5 0,7" fill="#007B78"/>
+    </marker>
+  </defs>
+  <g id="a:paper">
+    <rect x="0" y="0" width="640" height="360" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+  </g>
+  <g id="a:heading">
+    <rect x="22" y="23" width="5" height="22" rx="2" fill="#007B78" stroke="none" stroke-width="0"/>
+    <text x="37" y="41" font-family="Arial" font-size="21" font-weight="bold" text-anchor="start" fill="#142D3A">Request timeline</text>
+    <text x="618" y="39" font-family="Arial" font-size="10.6" font-weight="bold" text-anchor="end" fill="#005E60" letter-spacing="1.2">SEQUENCE</text>
+    <line x1="22" y1="62" x2="618" y2="62" stroke="#ADC1CA" stroke-width="1"/>
+  </g>
+  <g id="a:client-lane">
+    <rect x="20" y="82" width="182" height="254" rx="10" fill="#F5F8FA" stroke="none" stroke-width="0"/>
+    <line x1="111" y1="128" x2="111" y2="324" stroke="#ADC1CA" stroke-width="1.25" stroke-dasharray="4 4"/>
+  </g>
+  <g id="a:server-lane">
+    <rect x="229" y="82" width="182" height="254" rx="10" fill="#F1F8F7" stroke="none" stroke-width="0"/>
+    <line x1="320" y1="128" x2="320" y2="324" stroke="#ADC1CA" stroke-width="1.25" stroke-dasharray="4 4"/>
+  </g>
+  <g id="a:store-lane">
+    <rect x="438" y="82" width="182" height="254" rx="10" fill="#F5F8FA" stroke="none" stroke-width="0"/>
+    <line x1="529" y1="128" x2="529" y2="324" stroke="#ADC1CA" stroke-width="1.25" stroke-dasharray="4 4"/>
+  </g>
+  <g id="n:client">
+    <rect x="43" y="89" width="136" height="40" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="111" y="113.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Client</text>
+  </g>
+  <g id="n:server">
+    <rect x="252" y="89" width="136" height="40" rx="7" fill="#D6F1ED" stroke="#007B78" stroke-width="1.6"/>
+    <text x="320" y="113.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#005E60">Server</text>
+  </g>
+  <g id="n:store">
+    <rect x="461" y="89" width="136" height="40" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="529" y="113.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Data store</text>
+  </g>
+  <g id="a:active">
+    <rect x="106" y="162" width="10" height="151" rx="3" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.3"/>
+    <rect x="315" y="162" width="10" height="151" rx="3" fill="#D6F1ED" stroke="#007B78" stroke-width="1.3"/>
+    <rect x="524" y="210" width="10" height="55" rx="3" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.3"/>
+  </g>
+  <g id="e:request">
+    <polyline points="116,168 315,168" fill="none" stroke="#007B78" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#teal)"/>
+  </g>
+  <g id="e:lookup">
+    <polyline points="325,215 524,215" fill="none" stroke="#007B78" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#teal)"/>
+  </g>
+  <g id="e:record">
+    <polyline points="524,260 325,260" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+  </g>
+  <g id="e:response">
+    <polyline points="315,307 116,307" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)" stroke-dasharray="4 3"/>
+  </g>
+  <g id="a:request-label">
+    <text x="215.5" y="158" font-family="Arial" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#005E60">Request item</text>
+  </g>
+  <g id="a:lookup-label">
+    <text x="424.5" y="205" font-family="Arial" font-size="12.5" font-weight="bold" text-anchor="middle" fill="#005E60">Fetch record</text>
+  </g>
+  <g id="a:record-label">
+    <text x="424.5" y="250" font-family="Arial" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#486272">Matching record</text>
+  </g>
+  <g id="a:response-label">
+    <text x="215.5" y="297" font-family="Arial" font-size="12.5" font-weight="normal" text-anchor="middle" fill="#486272">200 OK · Item details</text>
+  </g>
+</svg>

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640pt" height="360pt" viewBox="0 0 640 360">
+  <title>Data pipeline</title>
+  <desc>Read incoming rows, validate their fields, normalize the accepted values, and save the results. Rejected rows are logged with their validation errors.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7">
+      <polygon points="0,0 7,3.5 0,7" fill="#486272"/>
+    </marker>
+    <marker id="teal" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 7 7">
+      <polygon points="0,0 7,3.5 0,7" fill="#007B78"/>
+    </marker>
+  </defs>
+  <g id="a:paper">
+    <rect x="0" y="0" width="640" height="360" rx="0" fill="#FFFFFF" stroke="none" stroke-width="0"/>
+  </g>
+  <g id="a:heading">
+    <rect x="22" y="23" width="5" height="22" rx="2" fill="#007B78" stroke="none" stroke-width="0"/>
+    <text x="37" y="41" font-family="Arial" font-size="21" font-weight="bold" text-anchor="start" fill="#142D3A">Data pipeline</text>
+    <text x="618" y="39" font-family="Arial" font-size="10.6" font-weight="bold" text-anchor="end" fill="#005E60" letter-spacing="1.2">PIPELINE</text>
+    <line x1="22" y1="62" x2="618" y2="62" stroke="#ADC1CA" stroke-width="1"/>
+  </g>
+  <g id="a:main-flow">
+    <rect x="20" y="85" width="600" height="121" rx="10" fill="#F5F8FA" stroke="none" stroke-width="0"/>
+    <text x="36" y="110" font-family="Arial" font-size="13" font-weight="bold" text-anchor="start" fill="#486272">Incoming records</text>
+  </g>
+  <g id="a:exceptions">
+    <rect x="185" y="230" width="435" height="104" rx="10" fill="#F1F8F7" stroke="none" stroke-width="0"/>
+    <text x="204" y="254" font-family="Arial" font-size="13" font-weight="bold" text-anchor="start" fill="#005E60">Rejected rows</text>
+  </g>
+  <g id="e:read-validate">
+    <polyline points="149,157 189,157" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+  <g id="e:validate-process">
+    <polyline points="307,157 347,157" fill="none" stroke="#007B78" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#teal)"/>
+  </g>
+  <g id="e:process-save">
+    <polyline points="465,157 505,157" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+  <g id="e:validate-quarantine">
+    <polyline points="248,181 248,217 320,217 320,269" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+  <g id="e:quarantine-log">
+    <polyline points="383,292 462,292" fill="none" stroke="#486272" stroke-width="1.65" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  </g>
+  <g id="n:read">
+    <rect x="31" y="133" width="118" height="48" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="90" y="161.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Read rows</text>
+  </g>
+  <g id="n:validate">
+    <rect x="189" y="133" width="118" height="48" rx="7" fill="#D6F1ED" stroke="#007B78" stroke-width="1.6"/>
+    <text x="248" y="161.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#005E60">Validate</text>
+  </g>
+  <g id="n:normalize">
+    <rect x="347" y="133" width="118" height="48" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="406" y="161.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Normalize</text>
+  </g>
+  <g id="n:save">
+    <rect x="505" y="133" width="104" height="48" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="557" y="161.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Save</text>
+  </g>
+  <g id="n:quarantine">
+    <rect x="257" y="269" width="126" height="46" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="320" y="296.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Isolate rows</text>
+  </g>
+  <g id="n:log">
+    <rect x="462" y="269" width="130" height="46" rx="7" fill="#FFFFFF" stroke="#ADC1CA" stroke-width="1.25"/>
+    <text x="527" y="296.5" font-family="Arial" font-size="13" font-weight="bold" text-anchor="middle" fill="#142D3A">Log errors</text>
+  </g>
+  <g id="a:branches">
+    <text x="327" y="146" font-family="Arial" font-size="11" font-weight="bold" text-anchor="middle" fill="#005E60">Valid</text>
+    <text x="333" y="221" font-family="Arial" font-size="11.5" font-weight="normal" text-anchor="start" fill="#486272">Missing or invalid fields</text>
+  </g>
+</svg>

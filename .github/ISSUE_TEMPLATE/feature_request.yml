@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new workflow or an improvement to figure styling.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the figure, the task, and the step that currently gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What should change?
+      description: A short example using a bundled figure is helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives or constraints
+      description: Mention any file format, accessibility, or compatibility requirements. Please omit private files and paths.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Figure Style Picker"
+  short_description: "Preview and export styled SVG diagrams locally"
+  default_prompt: "Use $figure-style-picker to preview Engineering Blue on my SVG diagrams, check the labels, and export SVG and PDF files."
