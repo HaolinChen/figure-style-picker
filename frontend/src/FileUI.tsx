@@ -43,8 +43,8 @@ export function Home({
           <h1>{t("Open a figure", "打开图稿")}</h1>
           <p>
             {t(
-              "Style an SVG or a PowerPoint slide, then save an editable copy.",
-              "调整 SVG 或 PowerPoint 页面样式，另存为可编辑的副本。",
+              "Style an SVG or PowerPoint file. Save changes or make a copy.",
+              "调整 SVG 或 PowerPoint 的样式，直接保存或另存副本。",
             )}
           </p>
         </div>

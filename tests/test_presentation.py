@@ -212,7 +212,7 @@ def test_missing_relationship_target_and_disguised_object_are_rejected(deck):
 def test_preview_limit_counts_cumulative_utf8_bytes(deck, monkeypatch):
     assert presentation._MAX_PREVIEW_BYTES == 48 * 1024 * 1024
     svg = "<svg><text>μ</text></svg>"
-    monkeypatch.setattr(presentation, "_preview", lambda ppt, index: (svg, []))
+    monkeypatch.setattr(presentation, "_preview", lambda ppt, index, managed=(): (svg, []))
     total = len(svg.encode("utf-8")) * 2
     monkeypatch.setattr(presentation, "_MAX_PREVIEW_BYTES", total)
     assert len(inspect_deck(deck)["figures"]) == 2

@@ -27,7 +27,7 @@
 
 ## What can I open?
 
-**Already have a figure?** [Run the local app](#quick-start) and open one file. You can choose its name and location each time you save. A project is optional.
+**Already have a figure?** [Run the local app](#quick-start) and open one file. Press **Ctrl+S** (**⌘S** on macOS) to update it. To leave the original untouched, use **Save as** first. A project is optional.
 
 | Starting point | Open this | Save or export |
 | --- | --- | --- |
@@ -67,23 +67,57 @@ On Windows you can double-click `start.bat` after installing the prerequisites. 
 
 1. Choose **Open file** and select [architecture.svg](examples/architecture.svg), or drag your own SVG onto the home screen.
 2. Try a preset, then select a shape to change its fill, border or type. Use **Compare** to see the original. Select a module to add and drag an icon.
-3. **Save as** writes an editable copy such as `architecture-styled.svg`. **Export** lets you choose SVG, PDF, PNG (300 DPI by default) or a single-slide PPTX with FigGenie. Each action opens a destination dialog.
+3. **Save** updates the current SVG. **Save as** creates a copy such as `architecture-styled.svg` and switches to it for further edits. **Export** writes SVG, PDF, PNG (300 DPI by default) or a single-slide PPTX with FigGenie and keeps your current file open.
 
 **Save as preset** keeps reusable style settings. It does not export the drawing. Local presets can be transferred as JSON.
 
 ![Editing an SVG in the local app](docs/assets/svg.png)
 
+### Choose and reset styles
+
+Scroll through **Style presets** and click a card to apply it. The list includes the original drawing, five built-in styles, your saved presets and all available FigGenie palettes. FigGenie palettes change colors while preserving corners, line weights, arrowheads and fonts.
+
+Select an element to see its fill, stroke and text colors in the preview. Local changes take precedence over slide or figure settings. Choose **Default style** to make one element follow the current style again, or **Reset all element styles** on the slide or figure tab. Both keep inserted icons and can be undone in one step. Reset remains available after saving in the same editing session. Closing and reopening a file starts from its saved appearance.
+
+### Add an icon to an SVG or PPTX module
+
+1. Select the outside of a rectangle, rounded rectangle or circle with enough space. The **Icons** section appears in the selection panel. Lines, text-only shapes and read-only pictures do not have this section.
+2. Scroll through the thumbnails or choose **All icons** to search, filter, star a favorite or upload your own SVG. The local editor includes 12 icons. Connecting FigGenie adds its original icons (86 in the tested collection). The paper corpus remains available for reference only. SVGs that use `currentColor` support recoloring. Fixed-color artwork keeps its colors.
+3. Click a thumbnail to add one icon. **Auto place** looks for room around text and other artwork without moving them. If space is tight, check the warning, resize the icon, use the nine alignment points or drag it on the canvas. Click the icon to select its owner again. Replacing it keeps its position, size and color. **None** or **Remove** deletes it. These edits support undo and redo.
+
+When editing a PPTX, each inserted icon is a separate SVG picture with a transparent PNG fallback, in the same group as its owner. You can move and resize the picture in PowerPoint. Reopen the deck in Picker to replace, recolor or remove it. Keep the group and the picture's ownership information intact. Pictures that cannot be matched safely are left alone. For SVG batch projects, reopen the project to keep editing icon associations.
+
+### Save and close files
+
+Use **Open file**, a recent file, the CLI or a drop onto `start.bat` to save in place. Dropping a file onto the web page or using **Choose in browser** opens a snapshot. Choose a new file on the first save, then use **Ctrl+S** to update it. In batch mode **Save** still updates the project's `picker.json`.
+
+**Save** and **Ctrl+S** check for disk changes and write directly to the current file without creating a local backup, even on the first save. To keep the original, use **Save as** to create a new file. Picker only backs up the destination when you explicitly use **Save as** to replace another existing file.
+
+For an SVG that uses editor-specific layer metadata or CSS selectors such as `svg > rect`, save a copy first. Picker can remove editor metadata and wrap shapes in groups, which can change how those selectors apply.
+
+Click **×** next to **Export** to close the current file and return home. If you have unsaved changes, cancel to keep editing or confirm to discard them.
+
+### Editing alongside WPS
+
+The local app watches a single PPTX or SVG. For a browser import, watching begins when you first save to a local destination. Picker checks immediately on focus and every three seconds while visible. Use **Reload from disk** next to Undo and Redo, or **Ctrl+Shift+R** where the browser allows it.
+
+Check the status beside the filename. Once a change is stable for about half a second, Picker reloads automatically if you have no unsaved edits. It waits for a drag, property adjustment or dialog to finish. The app keeps panel layout and personal assets and tries to retain the slide, selection, zoom and scroll position. Reloading resets undo and redo history and uses the latest file as the starting point for styles and comparison.
+
+If both copies changed, Picker blocks direct saving and leaves the versions separate. **Keep editing** preserves edits and history. **Save current version as…** saves the entire file and switches to the copy. **Load disk version** asks before discarding unsaved edits. The prompt appears once per external revision and returns on **Ctrl+S**. Picker keeps the preview and retries when a file is busy or unreadable. If it moved or disappeared, save a copy or open the file at its new location.
+
+**Reopen the file in WPS after saving in Picker.** Saving from an older WPS window can overwrite your changes. New icons carry identifying information in the picture name and SVG. If WPS strips an older icon's marker, Picker can restore editing within the open session only when it can verify the original artwork and owner. Other pictures stay intact.
+
 ## PowerPoint
 
 1. Open the most recently edited `.pptx`. Choose a slide in the sidebar, or open it directly with `uv run fsp open "diagram.pptx" --slide 3`.
 2. Apply a preset to this slide or select an object. Adjust solid fills, line colors, widths, dashes, existing arrowheads, fonts and text colors. Use PowerPoint for content edits and moving objects.
-3. **Save slide as** creates a standalone file such as `diagram-p03-styled.pptx`. **Save deck as** keeps all pages and applies the edits made across the deck. For one slide, use **Save as**. Reopen your latest copy to keep working.
+3. **Save** always updates the entire deck, including edits on other slides. For a multi-slide deck, choose **Save as** → **Save deck as** to continue editing a new copy, or **Save slide as** to create a standalone file such as `diagram-p03-styled.pptx` and keep editing the current deck. For a single slide, choose **Save as** directly.
 
 ![A PowerPoint diagram opened for native styling](docs/assets/powerpoint.png)
 
 The preview uses SVG. Saving changes targeted properties in a copy of the original PowerPoint package. Native text, coordinates, group structure, connectors and slide notes stay in the file. Single-slide export retains its layout, theme and referenced resources. If the slide links to another slide, save the full deck.
 
-**Preview limits.** Text wrapping, fonts, gradients and effects can differ. Complex objects such as charts and SmartArt may appear as read-only placeholders. New icon insertion is available for SVG. Files containing external relationships (including web links), macros, encryption, digital signatures or unsupported embedded content can be rejected.
+**Preview limits.** Text wrapping, fonts, gradients and effects can differ. Complex objects such as charts and SmartArt may appear as read-only placeholders. Files containing external relationships (including web links), macros, encryption, digital signatures or unsupported embedded content can be rejected.
 
 **On Windows with desktop PowerPoint**, use **Proof** to inspect the current slide or **Export** to write its PDF or PNG. PowerPoint opens a temporary copy for rendering. All supported desktop platforms can save native PPTX files without Office or FigGenie.
 
@@ -155,7 +189,7 @@ All four examples are original SVGs with live text. Select a thumbnail to inspec
 
 ## Privacy
 
-The local app listens on `127.0.0.1`. Files are processed on your computer. When you use **Open file** or the CLI, the app checks for disk changes before saving. Dragging or choosing files in the browser supplies a snapshot. Select a fresh destination. Clear recent paths on the start screen. A single-slide copy can still contain notes, author fields, layouts, master artwork and associated media. Review them before sharing. The public demo accepts no files.
+The local app listens on `127.0.0.1`. Files are processed on your computer. Clearing recent paths on the start screen leaves existing backups in `~/.figure-style-picker/backups/` or the `backups/` directory under `FIGURE_STYLE_PICKER_HOME`. A single-slide copy can still contain notes, author fields, layouts, master artwork and associated media. Review them before sharing. The public demo accepts no files.
 
 ## Roadmap
 

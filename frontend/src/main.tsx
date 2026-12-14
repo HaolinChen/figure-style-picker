@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Undo2,
@@ -47,7 +47,25 @@ import {
 } from "./editor/engine";
 import { Canvas, type Target } from "./editor/Canvas";
 import {
+  ElementColors,
+  initialIconColor,
+  type ElementPaints,
+} from "./editor/ElementColors";
+import { hasOverrides, resetOverrides } from "./editor/defaults";
+import { StylePicker } from "./StylePicker";
+import { IconPanel } from "./IconPanel";
+import {
+  FileStatus,
+  ReloadButton,
+  ConflictDialog,
+  FileIssueNotice,
+} from "./FileSyncUI";
+import { useFileSync } from "./editor/useFileSync";
+import { isInsertable } from "./iconCatalog";
+import { alignIcon, autoPlace, iconWarnings } from "./editor/iconLayout";
+import {
   api,
+  ApiError,
   sample,
   uri,
   demo,
@@ -68,13 +86,14 @@ import {
   type Workspace,
   type Format,
   fileStyle,
+  originalSheet,
   diagramRatio,
   validDpi,
   outputTypes,
   dirtyPages,
-  savedPage,
   pageOf,
   readDiagram,
+  restoredSelection,
 } from "./editor/files";
 import "./style.css";
 import "./files.css";
@@ -114,7 +133,7 @@ function App() {
     [whole, setWhole] = useState(false);
   const [baseline, setBaseline] = useState<Sheet>({});
   const browserInput = useRef<HTMLInputElement>(null);
-  const [snapshot, setSnapshot] = useState(false);
+  const [paints, setPaints] = useState<ElementPaints | null>(null);
   const home = project.mode === "home",
     pptx = project.mode === "pptx",
     single = pptx || project.mode === "svg",
@@ -122,6 +141,7 @@ function App() {
     multi = pptx && project.figures.length > 1;
   const hasSidebar = multi || !single,
     showsSidebar = hasSidebar && side;
+  const snapshot = single && !project.bound;
   const nativeFormat: Format = pptx ? "pptx" : "svg";
   const modified = useMemo(
     () => (single ? dirtyPages(project.state, baseline, project.figures) : []),
@@ -136,7 +156,7 @@ function App() {
     [popup, show] = useState(""),
     [note, tell] = useState("");
   const [error, fail] = useState(""),
-    [working, setBusy] = useState(false),
+    [busyTask, setBusy] = useState(false),
     [dirty, mark] = useState(false);
   const [lib, catalog] = useState(start),
     [undo, past] = useState<Sheet[]>([]),
@@ -159,6 +179,33 @@ function App() {
     state = project.state,
     id = fig?.id || "",
     key = selected?.key;
+  const watched = single && !demo && !!project.bound;
+  const [restoreKey, setRestoreKey] = useState<string>();
+  const canvas = useRef<HTMLDivElement>(null);
+  const position = useRef<{ left: number; top: number } | undefined>(undefined);
+  const externalSeen = useRef(false);
+  const sync = useFileSync({
+    project: watched ? project.project : undefined,
+    page: index + 1,
+    dirty: unsaved,
+    blocked: busyTask || dragging || !!popup || !ready,
+    t,
+    apply: reload,
+    notify: message,
+    external: () => {
+      externalSeen.current = true;
+    },
+  });
+  const working = busyTask || sync.reloading;
+  useLayoutEffect(() => {
+    // Canvas has now tried to match the selected shape. Never carry an
+    // unmatched request into a later edit or slide navigation.
+    setRestoreKey(undefined);
+    if (position.current && canvas.current) {
+      canvas.current.scrollTo(position.current);
+      position.current = undefined;
+    }
+  }, [project.project]);
   const focus = scope === 2 ? key : undefined;
   const can = selected?.capabilities || {
     fill: true,
@@ -168,12 +215,6 @@ function App() {
     arrow: true,
     corners: true,
   };
-  const canInsert =
-    !!selected &&
-    !pptx &&
-    can.fill &&
-    selected.width >= 10 &&
-    selected.height >= 10;
   const value =
     scope === 0
       ? state.global || {}
@@ -184,7 +225,12 @@ function App() {
     scope === 0 ? effective(state, "") : effective(state, id, focus),
     pptx,
   );
-  const icon = focus ? props.icon : undefined;
+  const icon = focus ? value.icon : undefined;
+  const canInsert = !!(focus && selected && (selected.canHostIcon || icon));
+  const warnings =
+    icon && selected
+      ? iconWarnings(selected, icon)
+      : { outside: false, collision: false };
   const colors = props.colors || base;
   const translated = language ? presetZH : presets;
   const ratio = useMemo(
@@ -195,7 +241,14 @@ function App() {
     ? `min(${91 * zoom}%, calc((100cqh - 72px) * ${ratio * zoom}))`
     : 91 * zoom + "%";
   const visual = useMemo(
-    () => (fig ? (compare ? fig.svg : svgOf(fig.svg, state, id, true)) : ""),
+    () =>
+      !fig
+        ? ""
+        : !compare
+          ? svgOf(fig.svg, state, id, true)
+          : fig.originalIcons
+            ? svgOf(fig.svg, originalSheet(fig), id)
+            : fig.svg,
     [fig, state, id, compare],
   );
   const preview = useMemo(
@@ -248,10 +301,12 @@ function App() {
     scale(1);
     toggle(false);
   }
-  function load(doc: Workspace, readFromBrowser = false) {
+  function load(doc: Workspace) {
+    externalSeen.current = false;
+    setRestoreKey(undefined);
     setProject(doc);
     setBaseline(doc.state);
-    setSnapshot(readFromBrowser);
+    setPaints(null);
     mark(false);
     past([]);
     future([]);
@@ -265,6 +320,39 @@ function App() {
     clear();
     enable(true);
     if (doc.warnings.length) fail(doc.warnings.join("\n"));
+  }
+  function reload(doc: Workspace, manual: boolean) {
+    // Only the library follows us across file revisions. Styles, native
+    // pictures, and comparison baseline all come from the new document.
+    const { userIcons, favorites, references, custom } = state;
+    const next = { ...doc.state, userIcons, favorites, references, custom };
+    const page = pageOf(doc);
+    if (canvas.current)
+      position.current = {
+        left: canvas.current.scrollLeft,
+        top: canvas.current.scrollTop,
+      };
+    setRestoreKey(restoredSelection(fig, doc.figures[page], key));
+    setProject({ ...doc, state: next });
+    setBaseline(next);
+    select(page);
+    pick(null);
+    setScope(1);
+    setPaints(null);
+    setProof("");
+    toggle(false);
+    past([]);
+    future([]);
+    mark(false);
+    clear();
+    const notice = manual
+      ? t("Loaded the latest file.", "已加载磁盘上的最新版本。")
+      : t(
+          "External changes loaded automatically.",
+          "检测到外部修改，已自动更新。",
+        );
+    if (doc.warnings.length) fail([notice, ...doc.warnings].join("\n"));
+    else message(notice);
   }
   async function refreshRecent(clear = false) {
     setRecent((await api("recent", { clear })).paths);
@@ -284,7 +372,7 @@ function App() {
     busy(async () => {
       const input = file ? await readDiagram(file, t) : path ? { path } : {};
       const doc = await api("file", input);
-      if (!doc.cancelled) load(doc, !!file);
+      if (!doc.cancelled) load(doc);
     });
   }
   function dropped(files: FileList) {
@@ -303,7 +391,7 @@ function App() {
     function drag(e: DragEvent) {
       if (!e.dataTransfer?.types.includes("Files")) return;
       e.preventDefault();
-      const enabled = !demo && !working && !popup;
+      const enabled = !demo && !working && !popup && !sync.dialog;
       e.dataTransfer.dropEffect = enabled ? "copy" : "none";
       if (e.type === "drop") {
         setDragging(false);
@@ -323,7 +411,7 @@ function App() {
     };
   });
   function returnHome() {
-    if (!hasChanges()) return;
+    if (working || !hasChanges()) return;
     busy(async () => {
       load(await api("home"));
       await refreshRecent();
@@ -368,22 +456,73 @@ function App() {
       state,
     },
   });
-  function write(chosen: Format = nativeFormat, all = false) {
+  function write(
+    intent: "save" | "save-as" | "export",
+    chosen: Format = nativeFormat,
+    all = true,
+  ) {
     if (!single || !fig || working) return;
+    if (intent === "save" && watched && sync.status === "conflict") {
+      sync.conflict();
+      return;
+    }
+    if (intent === "save" && project.bound && !unsaved) {
+      message(t("No unsaved changes", "没有未保存的修改"));
+      return;
+    }
     busy(async () => {
       const stored = await api("write", {
         ...payload(),
+        intent,
         format: chosen,
         whole: all && chosen === "pptx",
         page: index + 1,
         dpi: chosen === "png" ? dpi : 300,
+      }).catch((e: unknown) => {
+        // An external write may beat the next poll. Use the same conflict
+        // actions even when the write handler detected it first.
+        if (
+          intent === "save" &&
+          watched &&
+          e instanceof ApiError &&
+          e.code === "changed"
+        ) {
+          sync.conflict();
+          return { cancelled: true };
+        }
+        throw e;
       });
       if (stored.cancelled) return;
       clear();
-      if (chosen === nativeFormat)
-        setBaseline(all || !multi ? state : savedPage(baseline, state, id));
-      message(t("Saved to ", "已保存到 ") + stored.path);
-      if (stored.warnings?.length) fail(stored.warnings.join("\n"));
+      // A slide copy or export never becomes the document being edited.
+      if (intent !== "export") {
+        setProject((doc) => ({
+          ...doc,
+          title: stored.title,
+          project: stored.project,
+          bound: stored.bound,
+        }));
+        setBaseline(state);
+      }
+      const remind = intent === "save" && pptx && externalSeen.current;
+      if (intent === "save-as") externalSeen.current = false;
+      const notice =
+        (intent === "export"
+          ? t("Exported to ", "已导出到 ")
+          : t("Saved to ", "已保存到 ")) +
+        stored.path +
+        (remind
+          ? t(
+              "\nIf WPS still has an earlier version open, reopen this file there before editing again.",
+              "\n如果 WPS 仍打开着旧版本，请重新打开最新文件后再编辑，避免覆盖本次修改。",
+            )
+          : "") +
+        (stored.backup
+          ? t("\nBackup at ", "\n原文件已备份到 ") + stored.backup
+          : "");
+      if (stored.warnings?.length)
+        fail([notice, ...stored.warnings].join("\n"));
+      else message(notice);
     });
   }
   function nativeProof() {
@@ -394,9 +533,9 @@ function App() {
     });
   }
   function save() {
-    if (home || working) return;
+    if (home || working || !ready) return;
     if (single) {
-      write();
+      write("save");
       return;
     }
     busy(async () => {
@@ -423,22 +562,50 @@ function App() {
   }
   useEffect(() => {
     const keydown = (e: KeyboardEvent) => {
+      const modifier = e.ctrlKey || e.metaKey;
+      if (
+        watched &&
+        modifier &&
+        e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === "r"
+      ) {
+        e.preventDefault();
+        if (!working && !popup && !sync.dialog && !e.repeat) sync.manual();
+        return;
+      }
+      if (sync.dialog) {
+        if (modifier && e.key.toLowerCase() === "s") e.preventDefault();
+        return;
+      }
+      if (
+        modifier &&
+        e.key.toLowerCase() === "s" &&
+        !e.altKey &&
+        !e.shiftKey &&
+        !demo &&
+        !home
+      ) {
+        e.preventDefault();
+        if (!popup && !e.repeat) save();
+        return;
+      }
+      if (working) return;
       if (e.key === "Escape") {
         if (popup) clear();
         else target(null);
       }
       if (
-        (e.ctrlKey || e.metaKey) &&
+        modifier &&
         !popup &&
-        !(e.target instanceof HTMLInputElement)
+        !(
+          e.target instanceof HTMLInputElement &&
+          !["color", "range"].includes(e.target.type)
+        )
       ) {
         if (e.key.toLowerCase() === "z") {
           e.preventDefault();
           step(e.shiftKey);
-        }
-        if (e.key === "s" && !demo) {
-          e.preventDefault();
-          save();
         }
       }
     };
@@ -447,7 +614,10 @@ function App() {
   });
   function update(data: Style, replace = false) {
     data = fileStyle(data, pptx);
-    const next = replace ? data : { ...value, ...data };
+    // A styling operation cannot remove content. Only explicit icon actions do.
+    const next = replace
+      ? { ...data, ...(icon ? { icon } : {}) }
+      : { ...value, ...data };
     if (focus)
       change({
         ...state,
@@ -461,16 +631,14 @@ function App() {
     else change({ ...state, global: next });
   }
   function usePreset(k: string) {
-    const old = icon ? { icon } : {};
     if (k === "original" && single) {
-      update(old, true);
+      update({}, true);
       return;
     }
     update(
       {
         preset: k,
         ...themes[k],
-        ...old,
         ...(k === "original" && scope !== 0
           ? { colors: base, corner: 4, width: 1, arrow: "solid" }
           : {}),
@@ -478,44 +646,33 @@ function App() {
       true,
     );
   }
-  function center(size: number) {
-    const b = selected!;
-    return {
-      x: b.x + Math.max(1, Math.min(6, b.width * 0.03)),
-      y: b.y + (b.height - size) / 2,
-    };
-  }
   function insert(item: Item) {
-    if (!selected || !canInsert || item.provenance === "corpus") return;
+    if (!selected || !canInsert || working) return;
+    if (
+      !isInsertable(item) &&
+      !(item.kind === "motif" && item.provenance === "original" && !pptx)
+    )
+      return;
     busy(async () => {
-      const size = Math.max(
-        4,
-        Math.min(18, selected.height * 0.4, selected.width * 0.14),
-      );
       const svg = await fetchSVG(item);
-      const b = {
-        id: item.id,
-        svg,
-        size,
-        ...center(size),
-        color: props.ink || colors[0],
+      const placement = icon || {
+        ...autoPlace(selected),
+        color: initialIconColor(paints?.fill, props.ink || colors[0]),
       };
-      const current = state.nodes?.[id]?.[selected.key] || {};
-      change({
-        ...state,
-        nodes: {
-          ...state.nodes,
-          [id]: {
-            ...state.nodes?.[id],
-            [selected.key]: { ...current, icon: b },
-          },
-        },
-      });
-      setScope(2);
+      move({ ...placement, id: item.id, svg });
       clear();
     });
   }
   function move(next: Icon) {
+    if (!focus) return;
+    if (icon && next.size !== icon.size && (icon.width || icon.height)) {
+      const factor = next.size / icon.size;
+      next = {
+        ...next,
+        width: (icon.width ?? icon.size) * factor,
+        height: (icon.height ?? icon.size) * factor,
+      };
+    }
     update({ icon: next });
   }
   function open(mode: string) {
@@ -584,7 +741,7 @@ function App() {
       </label>
     );
   }
-  function sync() {
+  function syncProject() {
     busy(async () => {
       const doc = await api("sync", { project: project.project });
       doc.state = state;
@@ -598,6 +755,23 @@ function App() {
     });
   }
   const selectedName = selected?.label || "";
+  const restoreDefaults = (element?: string) => (
+    <button
+      className="restore-defaults"
+      data-action={element ? "reset-element" : "reset-page"}
+      disabled={!hasOverrides(state, id, element)}
+      onClick={() => change(resetOverrides(state, id, element))}
+      title={t(
+        "Remove local style changes and follow the current style. Inserted icons stay in place.",
+        "清除元素的手动样式，重新跟随当前样式。保留插入的图标和位置。",
+      )}
+    >
+      <RotateCcw />
+      {element
+        ? t("Default style", "默认样式")
+        : t("Reset all element styles", "恢复全部元素默认样式")}
+    </button>
+  );
   const dirtyUI = (d: Project) => {
     setProject({ ...project, ...d });
     mark(true);
@@ -608,6 +782,7 @@ function App() {
       {
         project: t("Batch SVG project", "批量 SVG 项目"),
         proof: t("PowerPoint preview", "PowerPoint 实际预览"),
+        "save-options": t("Save as", "另存为"),
         export: single
           ? t("Export file", "导出文件")
           : t("Export figures", "导出图片"),
@@ -637,7 +812,7 @@ function App() {
           </span>
         </div>
       )}
-      <header className={home ? "homebar" : "editorbar"}>
+      <header className={home ? "homebar" : "editorbar"} inert={sync.reloading}>
         <div className="brand">
           <img src={logo} alt="" />
           {home || demo ? (
@@ -671,14 +846,12 @@ function App() {
                 {t("Project", "项目")}
               </button>
             )}
-            {links
-              .filter(([k]) => !pptx || k !== "elements")
-              .map(([k, I, title]) => (
-                <button data-nav={k} key={k} onClick={() => open(k)}>
-                  <I />
-                  {title}
-                </button>
-              ))}
+            {links.map(([k, I, title]) => (
+              <button data-nav={k} key={k} onClick={() => open(k)}>
+                <I />
+                {title}
+              </button>
+            ))}
           </nav>
         )}
         <div className="row actions">
@@ -728,48 +901,40 @@ function App() {
             </>
           ) : (
             <>
-              {single ? (
-                <>
-                  <button
-                    className="outline"
-                    disabled={!fig || !ready}
-                    data-action="save-as"
-                    onClick={() => write()}
-                    title={
-                      multi
-                        ? t(
-                            "Save the current slide as a standalone PowerPoint file",
-                            "将当前页另存为独立的演示文稿",
-                          )
-                        : t("Save an editable copy", "另存可编辑副本")
-                    }
-                  >
-                    <Save />
-                    {multi
-                      ? t("Save slide as", "当前页另存为")
-                      : t("Save as", "另存为")}
-                  </button>
-                  {multi && (
-                    <button
-                      className="outline"
-                      data-action="save-deck"
-                      onClick={() => write("pptx", true)}
-                    >
-                      <Files />
-                      {t("Save deck as", "整份另存为")}
-                    </button>
-                  )}
-                </>
-              ) : (
+              <button
+                data-action="save"
+                disabled={!ready || working || (single && !fig)}
+                className="outline"
+                aria-keyshortcuts="Control+s Meta+s"
+                title={
+                  (snapshot
+                    ? t(
+                        "Choose where to save this file",
+                        "首次保存时选择文件位置",
+                      )
+                    : multi
+                      ? t("Save the entire deck", "保存整份演示文稿")
+                      : single
+                        ? t("Save to ", "保存到 ") + project.title
+                        : t("Save project", "保存项目")) + " (Ctrl+S / ⌘S)"
+                }
+                onClick={save}
+              >
+                <Save />
+                {t("Save", "保存")}
+                {unsaved ? " •" : ""}
+              </button>
+              {single && (
                 <button
-                  data-action="save"
-                  disabled={!ready}
+                  data-action="save-as"
+                  disabled={!fig || !ready || working}
                   className="outline"
-                  onClick={save}
+                  onClick={() =>
+                    multi ? open("save-options") : write("save-as")
+                  }
                 >
-                  <Save />
-                  {t("Save", "保存")}
-                  {dirty ? " •" : ""}
+                  <Copy />
+                  {t("Save as", "另存为")}
                 </button>
               )}
               <button
@@ -781,6 +946,18 @@ function App() {
                 <Download />
                 {t("Export", "导出")}
               </button>
+              {single && (
+                <button
+                  className="close-file"
+                  data-action="close-file"
+                  title={t("Close file and return home", "关闭文件并返回首页")}
+                  aria-label={t("Close file", "关闭文件")}
+                  disabled={!ready || working}
+                  onClick={returnHome}
+                >
+                  <X aria-hidden />
+                </button>
+              )}
             </>
           )}
         </div>
@@ -798,6 +975,7 @@ function App() {
         />
       ) : (
         <main
+          inert={sync.reloading}
           className={[
             inspect ? "" : "expanded",
             showsSidebar ? "" : "no-sidebar",
@@ -823,7 +1001,7 @@ function App() {
                 ) : (
                   !demo && (
                     <button
-                      onClick={sync}
+                      onClick={syncProject}
                       title={t(
                         "Find new or changed SVG sources",
                         "查找新增或变更的 SVG 图源",
@@ -898,6 +1076,13 @@ function App() {
                 >
                   <Redo2 />
                 </button>
+                {watched && (
+                  <ReloadButton
+                    t={t}
+                    disabled={working}
+                    onClick={sync.manual}
+                  />
+                )}
                 <i />
                 <button
                   title="−"
@@ -955,7 +1140,7 @@ function App() {
                 </button>
               </div>
             </div>
-            <div className="canvas">
+            <div className="canvas" ref={canvas}>
               <div
                 className="frame"
                 style={{ width: frameWidth, minWidth: frameWidth }}
@@ -965,17 +1150,39 @@ function App() {
                     {single ? project.title : fig?.title}
                     {single && modified.includes(id) ? " •" : ""}
                   </span>
+                  {watched && (
+                    <FileStatus
+                      t={t}
+                      status={sync.status}
+                      detail={sync.detail}
+                      onClick={sync.manual}
+                    />
+                  )}
                   <small>
                     {compare
                       ? t("Original", "原始图稿")
                       : selectedName || t("Preview", "实时预览")}
                   </small>
                 </div>
+                {watched && sync.detail && (
+                  <FileIssueNotice
+                    t={t}
+                    detail={sync.detail}
+                    onRetry={sync.manual}
+                    onCopy={() => write("save-as")}
+                  />
+                )}
                 {fig && visual ? (
                   <div className={"sheet " + (compare ? "compare" : "")}>
                     <Canvas
                       source={visual}
                       selected={compare ? "" : key || ""}
+                      onPaints={setPaints}
+                      restoreKey={restoreKey}
+                      onTargetChange={(v) => {
+                        pick(v);
+                        if (restoreKey) setScope(2);
+                      }}
                       choose={target}
                       icon={icon}
                       move={move}
@@ -995,8 +1202,8 @@ function App() {
               <span>
                 {snapshot
                   ? t(
-                      "Opened a snapshot. Use Open for disk change checks.",
-                      "已打开文件快照。用“打开”可检测磁盘文件变化。",
+                      "Snapshot · Choose a destination once with Save.",
+                      "已打开文件快照。首次保存时选择位置，之后直接保存。",
                     )
                   : demo
                     ? t(
@@ -1050,7 +1257,9 @@ function App() {
               ) : canInsert ? (
                 <button onClick={() => open("elements")}>
                   <Plus />
-                  {t("Add icon", "插入图标")}
+                  {icon
+                    ? t("Replace icon", "替换图标")
+                    : t("Add icon", "插入图标")}
                 </button>
               ) : single ? (
                 <button onClick={() => open("connect")}>
@@ -1078,12 +1287,17 @@ function App() {
           <aside className="props" hidden={!inspect}>
             <div className="line">
               <b>{t("Properties", "样式属性")}</b>
-              <button
-                title={t("Reset overrides", "重置当前范围")}
-                onClick={() => update({}, true)}
-              >
-                <RotateCcw />
-              </button>
+              {scope !== 2 && (
+                <button
+                  title={t(
+                    "Reset the style for this scope",
+                    "重置当前范围的整套样式",
+                  )}
+                  onClick={() => update({}, true)}
+                >
+                  <RotateCcw />
+                </button>
+              )}
             </div>
             <div className="segment">
               {[
@@ -1109,115 +1323,31 @@ function App() {
               <div className="selection">
                 <div className="line">
                   <strong>{selectedName}</strong>
-                  <button onClick={() => target(null)}>
+                  {restoreDefaults(selected.key)}
+                  <button
+                    aria-label={t("Deselect", "取消选择")}
+                    onClick={() => target(null)}
+                  >
                     <X />
                   </button>
                 </div>
-                {canInsert && (
-                  <button
-                    className="outline"
-                    data-action="insert"
-                    onClick={() => open("elements")}
-                  >
-                    <Shapes />
-                    {icon
-                      ? t("Replace icon", "替换图标")
-                      : t("Add icon", "插入图标")}
-                  </button>
-                )}
-                {icon && (
-                  <>
-                    <button onClick={() => update({ icon: undefined })}>
-                      {t("Remove", "移除")}
-                    </button>
-                    <label className="range">
-                      {t("Icon size", "图标大小")}
-                      <input
-                        type="range"
-                        min="3"
-                        max={Math.max(40, selected.height)}
-                        value={icon.size}
-                        onChange={(e) =>
-                          move({ ...icon, size: +e.target.value })
-                        }
-                      />
-                      <input
-                        type="color"
-                        value={icon.color}
-                        onChange={(e) =>
-                          move({ ...icon, color: e.target.value })
-                        }
-                      />
-                    </label>
-                    <div className="positions">
-                      {[0, 0.5, 1].map((k) => (
-                        <button
-                          key={k}
-                          className="outline"
-                          onClick={() =>
-                            move({
-                              ...icon,
-                              ...center(icon.size),
-                              x:
-                                selected.x +
-                                3 +
-                                k * (selected.width - icon.size - 6),
-                            })
-                          }
-                        >
-                          {
-                            [
-                              t("Left", "居左"),
-                              t("Center", "居中"),
-                              t("Right", "居右"),
-                            ][2 * k]
-                          }
-                        </button>
-                      ))}
-                    </div>
-                    <small>
-                      {t(
-                        "Drag the icon on the canvas for precise placement.",
-                        "拖动画布中的图标微调位置。",
-                      )}
-                    </small>
-                    {(icon.x < selected.x ||
-                      icon.y < selected.y ||
-                      icon.x + icon.size > selected.x + selected.width ||
-                      icon.y + icon.size > selected.y + selected.height) && (
-                      <p className="warn">
-                        {t("Icon outside element", "图标超出元素范围")}
-                      </p>
-                    )}
-                  </>
-                )}
               </div>
             )}
             {!selected && (
               <div className="group">
-                <h3>{t("Style presets", "整套样式")}</h3>
-                <div className="themes">
-                  {names.map((k, i) => {
-                    const c = themes[k].colors || base,
-                      active = (props.preset || "original") === k;
-                    return (
-                      <button
-                        data-theme={k}
-                        key={k}
-                        className={active ? "active" : ""}
-                        onClick={() => usePreset(k)}
-                      >
-                        <Swatches colors={[c[5], c[4], c[6], c[3]]} />
-                        <span>
-                          {translated[i]} {active && <Check />}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <StylePicker
+                  t={t}
+                  style={props}
+                  saved={saved}
+                  lib={lib}
+                  pptx={pptx}
+                  usePreset={usePreset}
+                  update={update}
+                />
+                {scope === 1 && restoreDefaults()}
               </div>
             )}
-            {(can.text || can.fill || can.stroke) && (
+            {(!selected || paints !== null) && (
               <div className="group">
                 <div className="line">
                   <h3>{t("Colors", "配色")}</h3>
@@ -1269,26 +1399,7 @@ function App() {
                   </div>
                 )}
                 {scope === 2 && (
-                  <div className="positions">
-                    {(["fill", "stroke", "ink"] as const).map((k, i) =>
-                      ![can.fill, can.stroke, can.text][i] ? null : (
-                        <label key={k}>
-                          <input
-                            type="color"
-                            value={props[k] || colors[[6, 1, 0][i]]}
-                            onChange={(e) => update({ [k]: e.target.value })}
-                          />
-                          {
-                            [
-                              t("Fill", "填充"),
-                              t("Stroke", "边框"),
-                              t("Text", "文字"),
-                            ][i]
-                          }
-                        </label>
-                      ),
-                    )}
-                  </div>
+                  <ElementColors paints={paints} t={t} update={update} />
                 )}
               </div>
             )}
@@ -1367,6 +1478,29 @@ function App() {
                 )}
               </div>
             )}
+            {canInsert && selected && (
+              <IconPanel
+                t={t}
+                lib={lib}
+                sheet={state}
+                icon={icon}
+                insert={insert}
+                move={move}
+                remove={() => update({ icon: undefined })}
+                autoPlace={() =>
+                  icon && move({ ...icon, ...autoPlace(selected, icon) })
+                }
+                align={(col, row) =>
+                  icon &&
+                  move({ ...icon, ...alignIcon(selected, icon, col, row) })
+                }
+                outside={warnings.outside}
+                collision={warnings.collision}
+                maxSize={Math.max(40, selected.height, icon?.size ?? 0)}
+                browse={() => open("elements")}
+                connect={() => open("connect")}
+              />
+            )}
             <button className="outline wide" onClick={() => open("presets")}>
               <Star />
               {t("Manage presets", "管理样式预设")}
@@ -1390,6 +1524,7 @@ function App() {
             </div>
             {popup === "elements" && (
               <Elements
+                pptx={pptx}
                 lib={lib}
                 sheet={state}
                 set={change}
@@ -1686,7 +1821,7 @@ function App() {
                       t={t}
                     />
                     <div className="line">
-                      <button onClick={sync}>
+                      <button onClick={syncProject}>
                         <RefreshCw />
                         {t("Sync folder", "同步目录")}
                       </button>
@@ -1770,6 +1905,36 @@ function App() {
                 </button>
               </>
             )}
+            {popup === "save-options" && multi && (
+              <>
+                <button
+                  className="outline wide"
+                  data-action="save-deck"
+                  onClick={() => write("save-as")}
+                >
+                  <Files /> {t("Save deck as", "整份另存为")}
+                </button>
+                <p>
+                  {t(
+                    "Continue editing the new copy of all slides.",
+                    "保留全部页面，之后在新副本上继续编辑。",
+                  )}
+                </p>
+                <button
+                  className="outline wide"
+                  data-action="save-slide"
+                  onClick={() => write("export", "pptx", false)}
+                >
+                  <Copy /> {t("Save slide as", "当前页另存为")}
+                </button>
+                <p>
+                  {t(
+                    "Create a single-slide copy and keep editing this deck.",
+                    "单独保存当前页，继续编辑当前演示文稿。",
+                  )}
+                </p>
+              </>
+            )}
             {popup === "export" && single && (
               <>
                 <FormatOptions
@@ -1798,7 +1963,7 @@ function App() {
                   className="primary wide"
                   data-action="write"
                   disabled={format === "png" && !validDpi(dpi)}
-                  onClick={() => write(format, whole)}
+                  onClick={() => write("export", format, whole)}
                 >
                   <Download />
                   {t("Choose destination", "选择保存位置")}
@@ -1958,6 +2123,18 @@ function App() {
               ))}
           </section>
         </div>
+      )}
+      {sync.dialog && (
+        <ConflictDialog
+          t={t}
+          filename={project.title}
+          onKeep={sync.keep}
+          onCopy={() => {
+            sync.keep();
+            write("save-as");
+          }}
+          onLoad={sync.accept}
+        />
       )}
       {working && (
         <div className="loading">

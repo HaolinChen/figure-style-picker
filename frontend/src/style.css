@@ -481,6 +481,32 @@ select {
 .selection .line {
   margin-bottom: 6px;
 }
+.selection .line:only-child {
+  margin-bottom: 0;
+}
+.restore-defaults {
+  color: var(--green);
+  font-size: 12px;
+  flex-shrink: 0;
+  padding: 5px 6px;
+  gap: 5px;
+}
+.restore-defaults svg {
+  width: 14px;
+  height: 14px;
+}
+.restore-defaults:disabled {
+  color: var(--muted);
+  opacity: 0.75;
+  background: transparent;
+}
+.selection .restore-defaults {
+  margin-left: auto;
+}
+.group > .restore-defaults {
+  margin: 9px auto -6px;
+  width: 100%;
+}
 .selection button {
   display: inline-flex;
   font-size: 12px;

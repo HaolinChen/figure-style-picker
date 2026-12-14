@@ -1,0 +1,208 @@
+.icon-panel {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 12px;
+}
+
+.icon-panel .icon-heading .link,
+.icon-panel .link.icon-connect {
+  padding: 3px 0;
+}
+
+.icon-panel .icon-heading,
+.icon-search,
+.icon-size,
+.icon-size label,
+.icon-position {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-panel .icon-heading {
+  justify-content: space-between;
+}
+
+.icon-panel .icon-heading small {
+  margin-left: 4px;
+  font-weight: normal;
+}
+
+.icon-panel .icon-heading button,
+.icon-panel .icon-connect {
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.icon-panel .icon-connect {
+  justify-self: start;
+}
+
+.icon-panel .icon-heading svg,
+.icon-panel .icon-position svg,
+.icon-panel .icon-connect svg,
+.icon-search svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.icon-search {
+  padding: 0 7px;
+  height: 30px;
+  border: 1px solid #cfdbdf;
+  background: white;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.icon-search:focus-within {
+  outline: 2px solid #51a3ef;
+}
+
+.icon-panel .icon-search input[type="search"] {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  outline: none;
+  border: 0;
+  padding: 0;
+}
+
+.icon-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.icon-search button {
+  padding: 2px;
+}
+
+.icon-gallery {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  grid-auto-rows: 54px;
+  max-height: 119px;
+  margin-block: -3px;
+  padding: 3px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #96b4b4 var(--mist);
+  scroll-padding-block: 3px;
+}
+
+.icon-panel .icon-gallery button {
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  background: white;
+  border-color: var(--rule);
+  padding: 6px 3px 4px;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.icon-panel .icon-gallery button:hover,
+.icon-panel .icon-position [data-align]:hover {
+  border-color: #62aaa3;
+  background: #f4fbfa;
+}
+
+.icon-panel .icon-gallery [aria-pressed="true"] {
+  background: var(--aqua);
+  color: var(--green);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 0.5px var(--green);
+}
+
+.icon-gallery img,
+.icon-panel .icon-gallery svg,
+.icon-gallery .symbol-placeholder {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+}
+
+.icon-gallery button > span:last-child,
+.icon-panel .icon-heading strong {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.icon-gallery small {
+  grid-column: 2 / -1;
+  align-self: center;
+  text-align: center;
+}
+
+.tile-content .symbol-placeholder {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  margin: 6px 0;
+}
+
+.icon-size label,
+.icon-size input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.icon-panel .icon-size input[type="color"] {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+.icon-size output {
+  min-width: 2.25em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-position {
+  gap: 12px;
+}
+
+.icon-position > [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(3, 23px);
+  gap: 2px;
+}
+
+.icon-panel .icon-position [data-align] {
+  height: 23px;
+  border-color: #ccdadd;
+  border-radius: 4px;
+  padding: 0;
+  background: white;
+  color: var(--green);
+}
+
+.icon-position [data-align]::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.icon-position > div + div {
+  display: grid;
+  gap: 4px;
+}
+
+.icon-position .outline {
+  padding: 5px;
+  font-size: 12px;
+}

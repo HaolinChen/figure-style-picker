@@ -4,6 +4,22 @@ from backend.projects import init_project
 from backend.workspace import BASE
 
 
+def test_open_prints_terminal_reminder_before_serving(monkeypatch, capsys):
+    from types import SimpleNamespace
+    import uvicorn
+    from backend import cli
+
+    def check_output(self, sockets):
+        url = f"http://127.0.0.1:{sockets[0].getsockname()[1]}/"
+        output = capsys.readouterr().out
+        assert url in output
+        assert "Keep this window open while editing." in output
+        assert "Ctrl+C" in output
+
+    monkeypatch.setattr(uvicorn.Server, "run", check_output)
+    cli.run(SimpleNamespace(command="open", project=None, slide=None, port=0, no_browser=True))
+
+
 def test_local_boundary_and_sync(tmp_path):
     root = tmp_path / "project"
     init_project(BASE / "examples", root)

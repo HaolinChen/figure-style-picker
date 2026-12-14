@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Heart,
   Plus,
@@ -18,32 +18,73 @@ import {
   type Item,
 } from "./data";
 import { mapRoles, type Sheet } from "./editor/engine";
+import {
+  categoryName,
+  iconItems,
+  isInsertable,
+  itemName,
+  matchesItem,
+  sourceName,
+} from "./iconCatalog";
 export type T = (a: string, b: string) => string;
 const cache = new Map<string, string>();
+const pending = new Map<string, Promise<string>>();
 export async function fetchSVG(item: Item) {
   if (item.svg) return item.svg;
-  if (!cache.has(item.id))
-    cache.set(item.id, (await api("symbol", { id: item.id })).svg);
-  return cache.get(item.id)!;
+  const cached = cache.get(item.id);
+  if (cached) return cached;
+  if (!pending.has(item.id)) {
+    pending.set(
+      item.id,
+      api("symbol", { id: item.id })
+        .then(({ svg }) => {
+          cache.set(item.id, svg);
+          return svg;
+        })
+        .finally(() => pending.delete(item.id)),
+    );
+  }
+  return pending.get(item.id)!;
 }
-function Thumb({ item }: { item: Item }) {
+export function Thumb({ item }: { item: Item }) {
+  const placeholder = useRef<HTMLSpanElement>(null);
   const [s, set] = useState(item.svg || cache.get(item.id));
   useEffect(() => {
+    if (!placeholder.current || s !== undefined) return;
     let alive = true;
-    fetchSVG(item)
-      .then((x) => alive && set(x))
-      .catch(() => alive && set(""));
+    const load = () =>
+      fetchSVG(item)
+        .then((x) => alive && set(x))
+        .catch(() => alive && set(""));
+    let observer: IntersectionObserver | undefined;
+    if (typeof IntersectionObserver === "undefined") load();
+    else {
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting || !alive) return;
+        observer?.disconnect();
+        load();
+      });
+      observer.observe(placeholder.current);
+    }
     return () => {
       alive = false;
+      observer?.disconnect();
     };
-  }, [item]);
-  return s ? <img alt="" src={uri(s)} /> : <span>{s === "" ? "—" : "…"}</span>;
+  }, [item, s]);
+  return s ? (
+    <img alt="" src={uri(s)} loading="lazy" />
+  ) : (
+    <span ref={placeholder} className="symbol-placeholder">
+      {s === "" ? "—" : "…"}
+    </span>
+  );
 }
 type LProps = {
   lib: Library;
   sheet: Sheet;
   set: (data: Sheet) => void;
   selected: string;
+  pptx?: boolean;
   insert: (item: Item) => void;
   t: T;
   busy: (p: () => Promise<void>) => void;
@@ -54,11 +95,12 @@ export function Elements({
   set,
   insert,
   selected,
+  pptx = false,
   t,
   busy,
 }: LProps) {
   const [filter, filt] = useState(""),
-    [src, source] = useState(selected ? "built-in" : ""),
+    [src, source] = useState(selected ? "icons" : ""),
     [cat, category] = useState(""),
     [p, page] = useState(0);
   const [focus, look] = useState<Item>();
@@ -67,30 +109,21 @@ export function Elements({
     () => [...user, ...builtins, ...lib.symbols],
     [user, lib],
   );
+  const icons = useMemo(() => iconItems(lib, user), [lib, user]);
+  const pool = src === "icons" ? icons : all;
   const fav = sheet.favorites || [],
     refs = sheet.references || [];
   const flip = (a: string[], id: string) =>
     a.includes(id) ? a.filter((x) => x !== id) : [...a, id];
-  const result = all.filter(
+  const result = pool.filter(
     (i) =>
       (!src ||
+        src === "icons" ||
         src === i.provenance ||
         (src === "fav" && fav.includes(i.id)) ||
         (src === "refs" && refs.includes(i.id))) &&
       (!cat || i.category === cat) &&
-      (
-        i.id +
-        " " +
-        i.name +
-        " " +
-        i.category +
-        " " +
-        i.kind +
-        " " +
-        i.tags.join(" ")
-      )
-        .toLowerCase()
-        .includes(filter.toLowerCase()),
+      matchesItem(i, filter),
   );
   const size = 24,
     last = Math.max(0, Math.ceil(result.length / size) - 1),
@@ -110,22 +143,28 @@ export function Elements({
           />
         </label>
         <select
-          aria-label="Source"
+          aria-label={t("Source", "来源")}
           value={src}
           onChange={(e) => {
             source(e.target.value);
+            category("");
             page(0);
           }}
         >
+          <option value="icons">
+            {t("Insertable icons", "可插入图标")} ({icons.length})
+          </option>
           <option value="">{t("All sources", "全部来源")}</option>
           <option value="fav">{t("Favorites", "我的收藏")}</option>
           <option value="refs">{t("References", "参考清单")}</option>
           {[...new Set(all.map((i) => i.provenance))].map((a) => (
-            <option key={a}>{a}</option>
+            <option value={a} key={a}>
+              {sourceName(a, t)}
+            </option>
           ))}
         </select>
         <select
-          aria-label="Category"
+          aria-label={t("Category", "分类")}
           value={cat}
           onChange={(e) => {
             category(e.target.value);
@@ -133,8 +172,10 @@ export function Elements({
           }}
         >
           <option value="">{t("All categories", "全部分类")}</option>
-          {[...new Set(all.map((i) => i.category))].sort().map((c) => (
-            <option key={c}>{c}</option>
+          {[...new Set(pool.map((i) => i.category))].sort().map((c) => (
+            <option value={c} key={c}>
+              {categoryName(c, t)}
+            </option>
           ))}
         </select>
         {!demo && (
@@ -148,6 +189,7 @@ export function Elements({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
+                e.target.value = "";
                 busy(async () => {
                   const { svg } = await api("icon", { svg: await file.text() });
                   const item = {
@@ -163,7 +205,7 @@ export function Elements({
                   set({ ...sheet, userIcons: [item, ...user] });
                   look(item);
                   filt("");
-                  source("");
+                  source(selected ? "icons" : "");
                   category("");
                   page(0);
                 });
@@ -201,8 +243,8 @@ export function Elements({
               title={i.id}
             >
               <Thumb item={i} />
-              <span>{i.name}</span>
-              <small>{i.provenance}</small>
+              <span>{itemName(i, t)}</span>
+              <small>{sourceName(i.provenance, t)}</small>
             </button>
             <button
               className="pin"
@@ -218,16 +260,22 @@ export function Elements({
         <div className="subdialog" onClick={() => look(undefined)}>
           <div className="detail" onClick={(e) => e.stopPropagation()}>
             <Thumb item={focus} />
-            <h3>{focus.name}</h3>
+            <h3>{itemName(focus, t)}</h3>
             <small>{focus.id}</small>
             <p>
-              {focus.provenance} · {focus.category} · {focus.kind}
+              {sourceName(focus.provenance, t)} ·{" "}
+              {categoryName(focus.category, t)} · {focus.kind}
             </p>
             <div className="row">
               <button className="outline" onClick={() => look(undefined)}>
                 {t("Back", "返回")}
               </button>
-              {focus.provenance === "corpus" ? (
+              {!isInsertable(focus) &&
+              !(
+                !pptx &&
+                focus.provenance === "original" &&
+                focus.kind === "motif"
+              ) ? (
                 <button
                   className="primary"
                   onClick={() => {

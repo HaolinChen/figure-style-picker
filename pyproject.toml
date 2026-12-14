@@ -1,6 +1,6 @@
 [project]
 name = "figure-style-picker"
-version = "0.2.0"
+version = "0.3.0"
 description = "Restyle SVG and editable PowerPoint diagrams locally."
 requires-python = ">=3.11"
 license = "MIT"

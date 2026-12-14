@@ -1,10 +1,15 @@
 // The workbench, the static gallery and the CLI run this same transformation.
+import { overridePaint, paintTargets, stylesheetPaints } from "./paints";
+
 export type Icon = {
   id: string;
   svg: string;
   x: number;
   y: number;
   size: number;
+  // PowerPoint can stretch an inserted picture independently on each axis.
+  width?: number;
+  height?: number;
   color: string;
 };
 export type Style = {
@@ -32,10 +37,12 @@ export type Sheet = {
 };
 export type Figure = {
   id: string;
+  slideId?: number;
   title: string;
   svg: string;
   order: number;
   sha256?: string;
+  originalIcons?: Record<string, Icon>;
 };
 export type Project = {
   version: number;
@@ -223,23 +230,38 @@ function tag(el: Element, name: string, props: Record<string, string>) {
   el.replaceWith(p);
   return p;
 }
-function decorate(el: Element, s: Style) {
+function decorate(
+  el: Element,
+  s: Style,
+  css?: Record<"fill" | "stroke", string>,
+) {
   const kind = el.localName;
   const text = kind === "text" || kind === "tspan";
   const line = el.matches("line,polyline,path") && !el.closest("marker");
-  const edge =
-    line && (!el.hasAttribute("fill") || el.getAttribute("fill") === "none");
-  for (const attr of ["fill", "stroke"]) {
+  for (const attr of ["fill", "stroke"] as const) {
+    const alt =
+      attr === "stroke"
+        ? s.stroke
+        : text
+          ? s.ink
+          : kind !== "line"
+            ? s.fill
+            : undefined;
+    if (
+      alt &&
+      paint.test(alt) &&
+      !el.closest("defs,marker,mask,clipPath,symbol,pattern")
+    ) {
+      overridePaint(el, attr, alt, css);
+      continue;
+    }
     const old = el.getAttribute(attr);
     if (!old || old === "none") continue;
-    const alt =
-      attr === "stroke" ? s.stroke : text ? s.ink : !edge ? s.fill : undefined;
-    const color = alt || s.colors?.[role(old, attr, kind)];
+    const color = s.colors?.[role(old, attr, kind)];
     if (color && paint.test(color)) set(el, attr, color);
   }
   if (kind === "text") {
     if (s.font) set(el, "font-family", s.font);
-    if (s.ink && paint.test(s.ink)) set(el, "fill", s.ink);
     if (s.scale)
       set(
         el,
@@ -346,46 +368,111 @@ function arrow(marker: Element, style: Style) {
   });
 }
 // The icon box uses its parent group's local SVG units, including when nested.
-function insert(g: Element, icon: Icon, interactive: boolean) {
+function insert(g: Element, icon: Icon, interactive: boolean, native: boolean) {
   const d = parse(icon.svg).documentElement;
-  const [x, y, w, h] = (d.getAttribute("viewBox") || "0 0 24 24")
-    .split(/[\s,]+/)
-    .map(Number);
-  const sz = icon.size / Math.max(w, h);
-  if (!Number.isFinite(sz) || sz <= 0) return;
+  const dimension = (name: string) => {
+    const raw = d.getAttribute(name)?.trim() || "";
+    const value = parseFloat(raw);
+    return !raw.endsWith("%") && Number.isFinite(value) && value > 0
+      ? value
+      : 24;
+  };
+  const [x, y, w, h] = d.hasAttribute("viewBox")
+    ? d
+        .getAttribute("viewBox")!
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number)
+    : [0, 0, dimension("width"), dimension("height")];
+  const width = icon.width ?? icon.size,
+    height = icon.height ?? icon.size;
+  if (
+    ![x, y, w, h, width, height, icon.x, icon.y].every(Number.isFinite) ||
+    Math.min(w, h, width, height) <= 0
+  )
+    return;
   const box = g.ownerDocument.createElementNS(ns, "g");
   if (interactive) set(box, "data-drag", "icon");
-  set(
-    box,
-    "transform",
-    "translate(" + [icon.x - x * sz, icon.y - y * sz] + ") scale(" + sz + ")",
-  );
+  set(box, "transform", "translate(" + [icon.x, icon.y] + ")");
   const color = paint.test(icon.color) ? icon.color : "#142d3a";
-  for (const attr of [
-    "fill",
-    "stroke",
-    "stroke-width",
-    "stroke-linecap",
-    "stroke-linejoin",
-  ]) {
-    if (d.hasAttribute(attr))
-      set(box, attr, d.getAttribute(attr)!.replace(/currentcolor/i, color));
-  }
-  for (const node of [...d.children]) {
-    if (!["desc", "title", "style"].includes(node.localName))
-      box.appendChild(g.ownerDocument.importNode(node, true));
-  }
-  for (const n of box.querySelectorAll("*")) {
-    for (const a of ["fill", "stroke"])
-      if (n.getAttribute(a)?.toLowerCase() === "currentcolor") set(n, a, color);
+  const side = Math.max(w, h);
+  const left = (side - w) / 2 - x,
+    top = (side - h) / 2 - y;
+  // Isolate uploaded artwork's styles and IDs from native slide shapes.
+  if (native && d.querySelector("style,defs,[id],use")) {
+    set(
+      d,
+      "viewBox",
+      [x - (side - w) / 2, y - (side - h) / 2, side, side].join(" "),
+    );
+    set(d, "width", side);
+    set(d, "height", side);
+    const src = new XMLSerializer()
+      .serializeToString(d)
+      .replace(/currentColor/gi, color);
+    const img = g.ownerDocument.createElementNS(ns, "image");
+    set(
+      img,
+      "href",
+      "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src),
+    );
+    set(img, "width", width);
+    set(img, "height", height);
+    set(img, "preserveAspectRatio", "none");
+    box.appendChild(img);
+  } else {
+    const art = g.ownerDocument.createElementNS(ns, "g");
+    set(
+      art,
+      "transform",
+      "scale(" +
+        (width === height ? width / side : [width / side, height / side]) +
+        ") translate(" +
+        [left, top] +
+        ")",
+    );
+    for (const attr of [
+      "fill",
+      "stroke",
+      "stroke-width",
+      "stroke-linecap",
+      "stroke-linejoin",
+      "opacity",
+      "fill-rule",
+      "fill-opacity",
+      "stroke-opacity",
+      "style",
+    ]) {
+      if (d.hasAttribute(attr))
+        set(art, attr, d.getAttribute(attr)!.replace(/currentColor/gi, color));
+    }
+    for (const node of [...d.children]) {
+      if (!["desc", "title", "style"].includes(node.localName))
+        art.appendChild(g.ownerDocument.importNode(node, true));
+    }
+    for (const n of art.querySelectorAll("*")) {
+      for (const a of ["fill", "stroke", "style", "stop-color"]) {
+        const v = n.getAttribute(a);
+        if (v && /currentColor/i.test(v))
+          set(n, a, v.replace(/currentColor/gi, color));
+      }
+      for (const a of [
+        "data-drag",
+        "data-pick",
+        "data-selected",
+        "data-shape-id",
+        "data-pptx-id",
+        "data-readonly",
+      ])
+        n.removeAttribute(a);
+    }
+    box.appendChild(art);
   }
   if (interactive) {
     const target = g.ownerDocument.createElementNS(ns, "rect");
     for (const [k, v] of Object.entries({
-      x,
-      y,
-      width: w,
-      height: h,
+      width,
+      height,
       fill: "transparent",
     }))
       set(target, k, v);
@@ -434,7 +521,6 @@ export function render(
     const style = effective(state, id, key);
     if (native) {
       if ((style.corner ?? 0) < 0) delete style.corner;
-      delete style.icon;
       if (style.arrow === "hollow") style.arrow = "open";
     }
     return style;
@@ -446,11 +532,12 @@ export function render(
     s: styleFor(key),
   }));
   for (const { el, key } of entries) if (interactive) set(el, "data-pick", key);
-  for (const el of Array.from(
-    root.querySelectorAll(
-      "rect,ellipse,path,polyline,polygon,circle,line,text,tspan",
-    ),
-  )) {
+  const shapes = Array.from(root.querySelectorAll(paintTargets));
+  const css =
+    !native && entries.some(({ s }) => s.fill || s.stroke || s.ink)
+      ? stylesheetPaints(root, shapes)
+      : undefined;
+  for (const el of shapes) {
     if (
       el.closest('[data-readonly="true"]') ||
       (native && el.closest("defs,marker,clipPath,mask"))
@@ -458,7 +545,7 @@ export function render(
       continue;
     let parent = el.parentElement;
     while (parent && !groups.has(parent)) parent = parent.parentElement;
-    decorate(el, parent ? styleFor(groups.get(parent)) : general);
+    decorate(el, parent ? styleFor(groups.get(parent)) : general, css?.get(el));
   }
   if (!native)
     for (const m of root.querySelectorAll("marker")) arrow(m, general);
@@ -495,7 +582,8 @@ export function render(
         }
       }
     }
-    if (s.icon) insert(el, s.icon, interactive);
+    if (local?.icon && (!native || key.startsWith("n:")))
+      insert(el, local.icon, interactive, native);
   }
   return new XMLSerializer().serializeToString(root);
 }

@@ -518,7 +518,7 @@ def _placeholder(group, box):
               fill="#475569", text_anchor="middle").text = "Preview unavailable"
 
 
-def preview(slide: Slide, width_pt: float, height_pt: float) -> tuple[str, list[str]]:
+def preview(slide: Slide, width_pt: float, height_pt: float, *, managed=()) -> tuple[str, list[str]]:
     """Produce an editable projection, keyed by the original shape and text run IDs."""
     if any(not math.isfinite(n) or n <= 0 for n in (width_pt, height_pt)):
         raise ValueError("Invalid slide dimensions")
@@ -549,6 +549,8 @@ def preview(slide: Slide, width_pt: float, height_pt: float) -> tuple[str, list[
         if sid in seen:
             raise ValueError("Duplicate shape ID on the same slide")
         seen.add(sid)
+        if tag == "pic" and sid in managed:
+            return
         if _attr(_find(el, "*/p:cNvPr"), "hidden") in TRUE:
             return
         grouped = tag == "grpSp"

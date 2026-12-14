@@ -29,6 +29,25 @@ export const sample: Project = {
 };
 export const uri = (s: string) =>
   "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const fileErrorsZH: Record<string, string> = {
+  changed:
+    "磁盘上的文件已被修改，未覆盖。请用「另存为」保留当前改动，或重新打开文件。",
+  missing: "找不到文件。请检查路径，或用「另存为」保留当前改动。",
+  locked: "无法写入文件。请关闭占用它的程序后重试，或选择「另存为」。",
+  "read-only": "文件为只读，请用「另存为」选择其他文件。",
+  backup: "原文件备份失败，未覆盖。请检查备份目录，或选择「另存为」。",
+  stale: "当前文件会话已变更，请重新打开文件。",
+  invalid: "无法读取最新版本，已保留当前画面。",
+  unstable: "文件正在变化，请稍后重试。",
+};
+export class ApiError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export async function api(action: string, payload: unknown = {}) {
   if (demo) throw Error("Local mode only");
   const r = await fetch("./api/" + action, {
@@ -36,12 +55,16 @@ export async function api(action: string, payload: unknown = {}) {
     headers: { "Content-Type": "application/json", "X-FSP": "1" },
     body: JSON.stringify(payload),
   });
-  if (!r.ok)
-    throw Error(
-      (await r.json().catch(() => ({}))).detail ||
+  if (!r.ok) {
+    const error = await r.json().catch(() => ({}));
+    throw new ApiError(
+      error.code || "unknown",
+      (document.documentElement.lang === "zh-CN" && fileErrorsZH[error.code]) ||
+        error.detail ||
         r.statusText ||
         "Local service error",
     );
+  }
   return r.json();
 }
 export type Item = {

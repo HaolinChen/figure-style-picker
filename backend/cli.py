@@ -77,6 +77,7 @@ def run(args):
             sock.bind(("127.0.0.1", args.port))
             url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
             print(f"Figure Style Picker   {url}", flush=True)
+            print("Keep this window open while editing. Press Ctrl+C to stop the local server.", flush=True)
             if not args.no_browser:
                 threading.Timer(1, webbrowser.open, [url]).start()
             server = uvicorn.Server(uvicorn.Config(app, log_level="warning", proxy_headers=False))

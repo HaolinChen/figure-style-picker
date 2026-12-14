@@ -122,6 +122,17 @@ def create_app(root: Path | None = None, *, slide=1):
                         opened = files.Document.open(Path(path))
                     app.state.file, app.state.project = opened, None
                     return opened.doc
+                if action in ("file-status", "reload"):
+                    active = app.state.file
+                    if active is None or active.path is None or payload.get("project") != active.doc["project"]:
+                        raise files.FileIssue("stale", "Open the current file again.")
+                    if "path" in payload:
+                        raise files.FileIssue("invalid", "File checks use the selected document only.")
+                    if action == "file-status":
+                        return active.status(payload.get("force", False))
+                    opened = active.reload(payload.get("version"), payload.get("page"))
+                    app.state.file = opened
+                    return opened.doc
                 if action in ("write", "proof"):
                     if not app.state.file:
                         raise ValueError("Select a file first.")
@@ -165,6 +176,8 @@ def create_app(root: Path | None = None, *, slide=1):
                     return workspace.export(current, payload["formats"], payload["dpi"], payload["ids"],
                                             independent=payload.get("independent") is True)
                 raise ValueError("Unknown command.")
+        except files.FileIssue as exc:
+            return JSONResponse({"detail": str(exc), "code": exc.code}, status_code=400)
         except (KeyError, TypeError, ValueError, OSError, RuntimeError, subprocess.SubprocessError, BadZipFile) as exc:
             return JSONResponse({"detail": str(exc)}, status_code=400)
 

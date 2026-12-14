@@ -1,6 +1,7 @@
 """Read native presentations and patch style fields in the original OPC package."""
 from __future__ import annotations
 
+from collections import Counter
 from hashlib import sha256
 from io import BytesIO
 import math
@@ -162,24 +163,85 @@ def _open(data):
         raise ValueError("Invalid or unsupported PowerPoint package.") from exc
 
 
-def _preview(ppt, index):
+def _preview(ppt, index, managed=()):
     from .slide_preview import preview
     try:
-        svg, warnings = preview(ppt.slides[index], ppt.slide_width.pt, ppt.slide_height.pt)
+        svg, warnings = preview(ppt.slides[index], ppt.slide_width.pt, ppt.slide_height.pt, managed=managed)
     except (KeyError, TypeError, IndexError, AttributeError, ArithmeticError, RecursionError) as exc:
         raise ValueError(f"Cannot preview slide {index+1}. Check its shapes and resources.") from exc
     return clean_svg(svg), warnings
 
 
+def _legacy_key(pic):
+    nv = pic.find(f"{_P}nvPicPr/{_P}cNvPr")
+    if nv is None or not nv.get("id") or nv.get("name") != "Figure icon " + nv.get("id"):
+        return None
+    groups = []
+    for group in pic.iterancestors(_P + "grpSp"):
+        props = group.find(f"{_P}nvGrpSpPr/{_P}cNvPr")
+        if props is None or not props.get("id"):
+            return None
+        groups.append(props.get("id"))
+    return nv.get("id"), tuple(groups)
+
+
+def _recover_legacy(parts, path, known):
+    """WPS strips custom extensions. Only repair verified legacy pictures in memory."""
+    from .slide_icons import read_icons, restore_marker
+
+    slide = _xml(parts[path])
+    candidates = []
+    for pic in slide.iter(_P + "pic"):
+        match = known.get(_legacy_key(pic))
+        if not match:
+            continue
+        nv = pic.find(f"{_P}nvPicPr/{_P}cNvPr")
+        if nv.find(_A + "extLst") is not None:
+            continue
+        owner, source = match
+        restore_marker(nv, owner, source)
+        candidates.append((owner, pic, nv))
+    if not candidates:
+        return False
+    # Reuse the native reader's checks for matching SVG bytes, valid transforms,
+    # unique IDs and a single owner in the same group. Never recreate deleted art.
+    verified = read_icons({**parts, path: _bytes(slide)}, path, slide)
+    recovered = False
+    for owner, pic, nv in candidates:
+        if owner in verified and verified[owner].element is pic:
+            recovered = True
+        else:
+            nv.remove(nv.find(_A + "extLst"))
+    if recovered:
+        parts[path] = _bytes(slide)
+    return recovered
+
+
 def inspect_deck(data: bytes) -> dict:
     """Return one browser preview per native slide in presentation order."""
+    return open_deck(data)[0]
+
+
+def open_deck(data: bytes, previous=None):
+    """Return previews, the render baseline and any verified pre-WPS icon identities."""
+    from .slide_icons import read_icons
+
     parts, names, ppt = _open(data)
     figures, warnings = [], []
+    legacy, repaired = {}, False
+    ids = [entry.get("id", "") for entry in ppt.slides._sldIdLst]
+    counts = Counter(ids)
     preview_bytes = 0
     for index, path in enumerate(names):
-        svg, notices = _preview(ppt, index)
+        sid = ids[index]
+        slide_id = int(sid) if counts[sid] == 1 and re.fullmatch(r"[0-9]{1,10}", sid) else None
+        if previous and slide_id in previous:
+            repaired |= _recover_legacy(parts, path, previous[slide_id])
+        managed = read_icons(parts, path)
+        svg, notices = _preview(ppt, index, {item.picture_id for item in managed.values()})
         # A single shared image can be inlined again on every slide.
         preview_bytes += len(svg.encode("utf-8"))
+        preview_bytes += sum(len(item.icon["svg"].encode("utf-8")) for item in managed.values())
         if preview_bytes > _MAX_PREVIEW_BYTES:
             raise ValueError("Slide previews exceed 48 MiB. Split the presentation into smaller decks.")
         slide = ppt.slides[index]
@@ -187,8 +249,17 @@ def inspect_deck(data: bytes) -> dict:
         title = (heading.text.strip() if heading is not None else "") or slide.name or f"Slide {index + 1}"
         figures.append({"id": f"slide-{index + 1}", "order": index + 1, "title": title,
                         "svg": svg, "sha256": sha256(parts[path]).hexdigest()})
+        # The native id is stable across reordering. Some third-party decks
+        # omit it, in which case reload still has the previous page position.
+        if slide_id is not None:
+            figures[-1]["slideId"] = slide_id
+            for owner, item in managed.items():
+                if key := _legacy_key(item.element):
+                    legacy.setdefault(slide_id, {})[key] = (owner, item.icon)
+        if managed:
+            figures[-1]["originalIcons"] = {key: item.icon for key, item in managed.items()}
         warnings.extend(f"Slide {index + 1}: {message}" for message in notices)
-    return {"figures": figures, "warnings": warnings}
+    return {"figures": figures, "warnings": warnings}, _pack(parts) if repaired else data, legacy
 
 
 # Insert only the properties a user changed, in DrawingML schema order. In
@@ -523,26 +594,45 @@ def _single(parts, selected):
     return {name: raw for name, raw in parts.items() if name in keep}
 
 
-def write_deck(data: bytes, styled: dict[str, str], page: int | None) -> bytes:
+def write_deck(data: bytes, styled: dict[str, str], page: int | None, *, icons=None) -> bytes:
     """Save an edited copy. Use 1-based presentation positions, never part suffixes."""
+    from .slide_icons import patch_icons, read_icons
+
     parts, names, ppt = _open(data)
     if page is not None and (type(page) is not int or not 1 <= page <= len(names)):
         raise ValueError("Invalid slide number.")
-    if not isinstance(styled, dict) or set(styled).difference(f"slide-{i+1}" for i in range(len(names))):
+    if icons is None:
+        icons = {}
+    valid = {f"slide-{i+1}" for i in range(len(names))}
+    if any(not isinstance(d, dict) or not d.keys() <= valid for d in (styled, icons)):
         raise ValueError("Unknown slide selection.")
     changed = False
+    pending = {}
     for index, path in enumerate(names):
         key = f"slide-{index+1}"
-        if key not in styled or page not in (None, index + 1):
+        if page not in (None, index + 1):
             continue
-        original, _ = _preview(ppt, index)
+        managed = read_icons(parts, path)
+        if key in icons:
+            pending[path] = icons[key]
+        elif any(not item.has_fallback for item in managed.values()):
+            pending[path] = {owner: item.icon for owner, item in managed.items()}
+        if key not in styled:
+            continue
+        original, _ = _preview(ppt, index, {item.picture_id for item in managed.values()})
         edited = _edit(parts[path], original, styled[key])
         changed |= edited != parts[path]
         parts[path] = edited
+    if pending:
+        changed |= patch_icons(parts, pending)
     if page is not None:
         parts = _single(parts, page - 1)
     elif not changed:
         return data
+    return _pack(parts)
+
+
+def _pack(parts):
     result = BytesIO()
     with ZipFile(result, "w", compression=ZIP_DEFLATED) as out:
         for name, raw in parts.items():

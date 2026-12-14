@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- Track external changes to local SVG and PPTX files. Reload clean documents, preserve the working view and offer conflict actions for unsaved edits.
+- Retain editable icon placement across WPS saves when the picture and its owner can be verified.
+- Add a searchable icon picker, automatic placement, nine alignment points and canvas dragging for SVG and PPTX shapes.
+- Store inserted PPTX icons as separate SVG pictures with transparent PNG previews. Reopen a deck to edit or remove an icon after moving or resizing it in PowerPoint.
+- Close an open file with × beside Export. Confirm before discarding unsaved edits.
+- Browse built-in styles, saved presets and FigGenie palettes together. Restore local styles for one element or the current slide or figure.
+
+### Changed
+
+- Save SVG or complete PPTX files in place with Ctrl+S or Cmd+S without creating local backups. Save As switches to the new full copy and backs up a pre-existing destination.
+- Reuse built frontend assets on Windows and show a reminder to keep the terminal open while editing.
+
+### Fixed
+
+- Show the selected element's rendered colors, including mixed, transparent and complex fills.
+
 ## 0.2.0
 
 ### Added

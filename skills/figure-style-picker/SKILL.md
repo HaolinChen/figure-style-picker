@@ -11,7 +11,10 @@ Use the local checkout for private artwork. From its root, run `uv run fsp docto
 
 - Run `uv run fsp open` for the start screen, `uv run fsp open "./figure.svg"` for a vector file, or `uv run fsp open "./slides.pptx" --slide 2` for an existing slide. Omit the slide flag to start on the first page. Do not create a project for a single file.
 - Use the most recently edited PPTX as input. Preserve native text, positions, groups and slide notes. Use Save slide as for a standalone PPTX or Save deck as for the complete file. Check for private notes and master assets before sharing.
-- Use a new destination in the desktop dialog. If the source changed on disk, reopen the latest version. Drag-and-drop reads a snapshot. Saving a style preset is separate from saving an editable copy.
+- Save (Ctrl+S or Cmd+S) updates the current SVG or whole deck without a backup. To preserve the source, choose Save as first and continue in a new copy. Browser drops require a destination on the first save. Use Save as to retain your edits if the file changed on disk. The × next to Export closes the file and returns home after checking for unsaved changes.
+- Local single files refresh on focus and every three seconds while visible. Reload from disk resets undo history and the style baseline. If both versions changed, keep editing, save a separate copy or confirm loading the disk version. Reopen the file in WPS after saving in Picker to avoid overwriting it from an older window.
+- Use Default style for the selected element or Reset all element styles on the slide or figure. These actions keep inserted icons and let elements follow the current style. Reopening a single file starts from the saved appearance.
+- To add a single icon, select the module outline in SVG or PPTX. Use Icons or All icons, check automatic placement against nearby labels and adjust by dragging or aligning. Use None to remove it. Picker saves PowerPoint icons as independent SVG pictures with transparent PNG fallbacks. Preserve their groups and ownership metadata for later edits.
 - Existing slide styling works without Office or FigGenie. On Windows with desktop PowerPoint, proof the current slide and export it to PDF or PNG. Flag unsupported objects and rendering differences.
 
 ## Work with a collection

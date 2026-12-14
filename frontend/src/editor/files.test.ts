@@ -6,12 +6,12 @@ import {
   validDpi,
   dirtyPages,
   fileStyle,
+  originalSheet,
   orderBySlide,
   outputTypes,
   pageOf,
   readDiagram,
   reorder,
-  savedPage,
   type Workspace,
 } from "./files";
 import { parse, render, type Sheet } from "./engine";
@@ -48,20 +48,23 @@ describe("file sessions", () => {
     expect([36, 300, 2400].every(validDpi)).toBe(true);
     expect([0, 35, 80.5, 2401].some(validDpi)).toBe(false);
   });
-  it("tracks edits, undo, and individual saves across slides", () => {
+  it("compares all slides with the last full save, including undo", () => {
     const edits = {
       figures: { left: { preset: "terracotta" } },
       nodes: { center: { "n:2": { fill: "#125599" } } },
     };
-    const saved = savedPage({}, edits, "left");
+    const saved = { figures: edits.figures };
+    expect(dirtyPages(edits, {}, figures)).toEqual(["left", "center"]);
     expect(dirtyPages(edits, saved, figures)).toEqual(["center"]);
     expect(dirtyPages({}, saved, figures)).toEqual(["left"]);
-    expect(
-      dirtyPages(edits, savedPage(saved, edits, "center"), figures),
-    ).toEqual([]);
+    expect(dirtyPages(edits, edits, figures)).toEqual([]);
+    expect(dirtyPages(saved, edits, figures)).toEqual(["center"]);
     expect(
       dirtyPages(
-        { figures: { left: {} }, nodes: { center: { "n:2": {} } } },
+        {
+          figures: { left: {} },
+          nodes: { center: { "n:2": { icon: undefined } } },
+        },
         {},
         figures,
       ),
@@ -112,6 +115,66 @@ describe("file sessions", () => {
 });
 
 describe("native slide preview", () => {
+  it("renders only the owner's picture and compares against the reopened baseline", () => {
+    const icon = {
+      id: "mine",
+      color: "#86abcd",
+      x: 3,
+      y: 4,
+      size: 12,
+      width: 12,
+      height: 6,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 1 24 12" stroke="currentColor"><path data-pptx-id="99" d="M2 1h24"/></svg>',
+    };
+    const original = originalSheet({
+      ...figures[0],
+      svg: input,
+      originalIcons: { "n:2": icon },
+    });
+    const doc = first({
+      ...original,
+      figures: { left: fileStyle({ preset: "monochrome", icon }, true) },
+    });
+    const pics = doc.querySelectorAll("[data-drag]");
+    expect(pics.length).toBe(1);
+    expect(pics[0].parentElement?.id).toBe("n:2");
+    expect(pics[0].getAttribute("transform")).toBe("translate(3,4)");
+    expect(pics[0].firstElementChild?.getAttribute("transform")).toBe(
+      "scale(0.5,0.25) translate(-2,5)",
+    );
+    expect(pics[0].firstElementChild?.getAttribute("stroke")).toBe(icon.color);
+    expect(pics[0].querySelector("[data-pptx-id]")).toBeNull();
+    expect(doc.querySelector("text")?.textContent).toBe("New");
+    expect(render(input, original, "left")).not.toContain("data-drag");
+    expect(fileStyle({ icon }, true).icon).toEqual(icon);
+    expect(dirtyPages({}, original, figures)).toEqual(["left"]);
+    expect(dirtyPages(original, original, figures)).toEqual([]);
+  });
+  it("isolates uploaded SVG rules and duplicate IDs from the slide", () => {
+    const icon = {
+      id: "user/test",
+      color: "#124789",
+      x: 0,
+      y: 0,
+      size: 10,
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><style>path{fill:red}</style><path id="tip" d="M0 0h5"/></svg>',
+    };
+    // The canvas imports this generated preview. Input validation still
+    // rejects data:image/svg+xml supplied by an untrusted source.
+    const out = render(
+      input,
+      { nodes: { left: { "n:2": { icon } } } },
+      "left",
+      true,
+    );
+    const doc = new DOMParser().parseFromString(out, "image/svg+xml");
+    expect(() => parse(out)).toThrow("Unsupported reference");
+    expect(doc.querySelectorAll("#tip").length).toBe(1);
+    expect(doc.querySelector("style")).toBeNull();
+    expect(
+      doc.querySelector("[data-drag] image")?.getAttribute("href"),
+    ).toMatch(/^data:image\/svg\+xml/);
+  });
   it("keeps unsupported features out of native changes", () => {
     expect(fileStyle({ preset: "terracotta" }, true)).toMatchObject({
       arrow: "open",

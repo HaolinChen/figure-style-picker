@@ -1,0 +1,86 @@
+.style-picker .style-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.style-count,
+.style-count span {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 4px;
+}
+.style-count svg {
+  width: 13px;
+  height: 13px;
+}
+.style-count small {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.style-count span + small {
+  border-left: 1px solid var(--rule);
+  padding-left: 8px;
+}
+.style-picker .style-scroll {
+  position: relative;
+  margin: 2px -3px 0;
+  padding: 0 3px 3px;
+  max-height: clamp(170px, 31dvh, 226px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #97b4b4 var(--mist);
+  scroll-padding-block: 30px 4px;
+}
+.style-picker .style-source {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 28px;
+}
+.style-picker .themes {
+  margin-top: 0;
+  gap: 7px;
+}
+.style-picker .themes button {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 7px;
+  gap: 5px;
+}
+.style-picker .themes button .style-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  min-width: 0;
+}
+.style-picker .themes button > span:last-child {
+  gap: 3px;
+}
+.style-picker .source-swatch {
+  height: 21px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: white;
+  border: 1px dashed #adc1ca;
+  border-radius: 4px;
+}
+.style-picker .source-swatch svg {
+  stroke-width: 1.8;
+}
+@media (min-width: 566px) and (max-width: 950px) {
+  .style-picker .themes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 565px) {
+  .style-picker .themes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

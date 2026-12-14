@@ -1,0 +1,178 @@
+.file-editor .frame:has(.file-status) {
+  container: file-frame / inline-size;
+}
+
+.file-editor .caption:has(> .file-status) {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.file-editor .caption:has(> .file-status) > small {
+  margin-left: auto;
+  max-width: 35%;
+}
+
+.caption .file-status {
+  flex: none;
+  max-width: 100%;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 550;
+  padding: 3px 7px;
+  color: #09605a;
+  background: #e6f5ef;
+  border: 1px solid #bcded5;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.caption .file-status svg {
+  width: 14px;
+  height: 14px;
+}
+
+.caption .file-status[data-sync="unsaved"] {
+  color: #77470f;
+  background: #ffefd2;
+  border-color: #efd6a8;
+}
+
+.caption .file-status[data-sync="updated"] {
+  color: #175390;
+  background: #e5f2ff;
+  border-color: #bfd9f0;
+}
+
+.caption .file-status[data-sync="conflict"] {
+  color: #a01d2b;
+  background: #ffebed;
+  border-color: #efbdc3;
+}
+
+.caption .file-status[data-sync="unavailable"] {
+  color: #485965;
+  background: #f2f5f6;
+  border-color: #cfdadf;
+}
+
+.caption .file-status:hover {
+  border-color: currentColor;
+}
+
+.file-issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid #efc6b9;
+  border-radius: 7px;
+  background: #fff6f1;
+  color: #803115;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.file-issue p {
+  color: inherit;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.file-issue p svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+.file-issue > div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.file-issue button {
+  max-width: 100%;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: white;
+  border-color: #e3c2b5;
+}
+
+.file-issue button:hover {
+  border-color: currentColor;
+}
+
+@container file-frame (max-width: 310px) {
+  .file-editor .caption:has(> .file-status) > small {
+    display: none;
+  }
+  .caption .file-status {
+    padding-inline: 4px;
+  }
+}
+
+@container file-frame (max-width: 185px) {
+  .file-editor .caption:has(> .file-status) {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .caption .file-status {
+    padding-inline: 3px;
+  }
+  .file-issue {
+    padding: 6px;
+  }
+}
+
+.file-conflict {
+  width: min(410px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 24px);
+  border: 0;
+  border-radius: 13px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 20px 85px #16273432;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.file-conflict::backdrop {
+  background: #0e243956;
+}
+
+.file-conflict h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.file-conflict h2 svg {
+  color: #a44b18;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+}
+
+.file-conflict p {
+  margin: 12px 0 18px;
+  line-height: 1.6;
+}
+
+.file-conflict strong {
+  color: var(--ink);
+}
+
+.file-conflict > div {
+  display: grid;
+  gap: 9px;
+}
+
+.file-conflict button[data-action="conflict-load"] {
+  color: #913516;
+}
